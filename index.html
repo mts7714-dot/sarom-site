@@ -98,12 +98,21 @@
   .aviso-ilustr{font-size:12px;color:var(--suave);font-style:italic}
 
   /* essências */
-  .essencias{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-  .ess{background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:18px}
-  .ess .bola{width:34px;height:34px;border-radius:50%;margin-bottom:10px;border:1px solid rgba(0,0,0,.06)}
-  .ess h3{font-size:22px}
-  .ess p{margin:4px 0 8px;color:var(--suave);font-size:14.5px}
-  .ess small{color:var(--salvia);font-size:12.5px;letter-spacing:.04em}
+  .essencias{display:flex;flex-direction:column;gap:28px}
+  .ess-titulo{font-size:24px;margin:0 0 12px;display:flex;align-items:baseline;gap:10px}
+  .ess-titulo small{font:13px Jost,sans-serif;color:var(--salvia);letter-spacing:.04em;text-transform:uppercase}
+  .ess-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .ess{background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:16px}
+  .ess h4{margin:0;font:600 20px "Cormorant Garamond",serif;color:var(--marrom);display:flex;align-items:center;gap:10px;line-height:1.15}
+  .ess .bola{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
+  .ess p{margin:6px 0 0;color:var(--suave);font-size:14.5px}
+  @media (max-width:760px){
+    .ess-grade{grid-template-columns:1fr 1fr;gap:8px}
+    .ess{padding:10px 11px;border-radius:12px}
+    .ess h4{font-size:16.5px;gap:7px}
+    .ess .bola{width:14px;height:14px}
+    .ess p{font-size:12.5px;line-height:1.35;margin-top:4px}
+  }
 
   /* como comprar */
   .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:p}
@@ -142,7 +151,12 @@
   .pg .desc{color:var(--suave);margin:0 0 14px}
   .pg .preco{font-size:24px;font-weight:500;color:var(--marrom);margin:0 0 18px}
   .pg .rotulo{display:block;margin:0 0 8px}
-  .pg .aromas button{padding:7px 14px;font-size:14.5px}
+  .pg .aromas button{padding:7px 14px;font-size:14.5px;display:inline-flex;align-items:center;gap:7px}
+  .pg .aromas button i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
+  @media (max-width:760px){
+    .pg .aromas.muitos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .pg .aromas.muitos button{padding:7px 10px;font-size:14px;text-align:left;line-height:1.2}
+  }
   .pg .nota{margin:10px 0 18px;color:var(--suave);font-size:14px;min-height:20px}
   .pg textarea{width:100%;min-height:84px;border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font:15px Jost,sans-serif;background:var(--branco);color:var(--texto);resize:vertical}
   .pg .compra{display:flex;gap:12px;align-items:center;margin-top:18px}
@@ -183,6 +197,18 @@
   .entrega[hidden]{display:none}
   .entrega label{display:flex;gap:8px;align-items:center;cursor:pointer}
   .entrega input{accent-color:var(--marrom)}
+  .cep{margin:2px 0 0 24px;display:flex;flex-direction:column;gap:8px}
+  .cep[hidden]{display:none}
+  .cep-linha{display:flex;gap:8px}
+  .cep input{flex:1;min-width:0;border:1px solid var(--linha);border-radius:999px;padding:9px 14px;font:15px Jost,sans-serif;background:#fff;color:var(--texto)}
+  .cep .botao{padding:9px 16px}
+  .cep-end{font-size:13.5px;color:var(--suave);line-height:1.4}
+  .cep-end b{color:var(--marrom);font-weight:500}
+  .cep-end.erro{color:#A33A2A}
+  .cep-end:empty{display:none}
+  .cep-num{display:flex;gap:8px}
+  .cep-num[hidden]{display:none}
+  .cep-num input:first-child{flex:0 0 96px}
 
   /* lista de pedido */
   .duvida-btn{flex:none;display:inline-flex;align-items:center;gap:8px;background:var(--branco);color:var(--marrom);border:1px solid var(--dourado);border-radius:999px;padding:5px 14px 5px 5px;text-decoration:none;font:500 14px/1.2 Jost,sans-serif;white-space:nowrap;transition:transform .2s;margin-left:22px}
@@ -416,7 +442,7 @@
       </div>
       <div class="infos">
         <div class="info-box"><div class="ic">📍</div><h4>Onde entregamos</h4><p>São Paulo capital e região.</p></div>
-        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>R$ 4,00 fixo em São Paulo e região. Grátis nas compras a partir de R$ 64,99.</p></div>
+        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 64,99.</p></div>
         <div class="info-box"><div class="ic">🤝</div><h4>Retirada</h4><p>Também dá para retirar, sem frete. Combinamos o local e o horário.</p></div>
         <div class="info-box"><div class="ic">💳</div><h4>Pagamento</h4><p>Pix ou cartão.</p></div>
       </div>
@@ -458,7 +484,7 @@
             <li>Uso externo. Guarde em local fresco e sem sol direto.</li>
           </ul></details>
         <details><summary>Vocês entregam onde? Quanto custa o frete?</summary>
-          <p>Entregamos em São Paulo capital e região. O frete é fixo: R$ 4,00, e fica grátis nas compras a partir de R$ 64,99. Se preferir, pode retirar sem frete.</p></details>
+          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 64,99. Se preferir, pode retirar sem frete.</p></details>
         <details><summary>Quais as formas de pagamento?</summary>
           <p>Pix ou cartão. Combinamos tudo pelo WhatsApp.</p></details>
         <details><summary>Qual o prazo?</summary>
@@ -512,7 +538,6 @@
     <label>Fotos ou vídeos <small>(até 4 arquivos, vídeos de até 50 MB)</small><input name="midia" id="mural-midia" type="file" accept="image/*,video/*" multiple></label>
     <div class="mural-prev" id="mural-prev"></div>
     <label class="check"><input type="checkbox" required> Autorizo a SAROM a mostrar meu nome, comentário, fotos e vídeos no site.</label>
-    <p class="mural-aviso">Seu post aparece no site depois de uma rápida revisão da nossa equipe.</p>
     <p class="mural-status" id="mural-status" aria-live="polite"></p>
     <div class="rodape">
       <button class="botao claro" type="button" id="mural-fechar">Cancelar</button>
@@ -539,6 +564,11 @@
     </div>
     <div class="entrega" id="entrega" hidden>
       <label><input type="radio" name="entrega" value="entrega" checked> <span id="entrega-txt">Entrega</span></label>
+      <div class="cep" id="cep" hidden>
+        <div class="cep-linha"><input id="cep-cod" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Seu CEP" aria-label="CEP de entrega"><button class="botao claro" type="button" id="cep-calc">Calcular frete</button></div>
+        <p class="cep-end" id="cep-end" aria-live="polite"></p>
+        <div class="cep-num" id="cep-num" hidden><input id="cep-numero" placeholder="Número" autocomplete="address-line2" aria-label="Número"><input id="cep-compl" placeholder="Complemento (opcional)" aria-label="Complemento"></div>
+      </div>
       <label><input type="radio" name="entrega" value="retirada"> Retirar com a gente (sem frete)</label>
     </div>
     <div class="progresso" id="progresso" hidden><p id="progresso-txt"></p><div class="barra"><i id="progresso-barra"></i></div></div>
@@ -582,10 +612,14 @@ const MURAL = {   // projeto Supabase "sarom-site". A chave abaixo é pública (
    nome: nome do recebedor, sem acento, até 25 letras. cidade: sem acento, até 15 letras. */
 const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cidade: "SAO PAULO" };
 
-/* ===== FRETE FIXO =====
-   valor: frete fixo para entrega em São Paulo e região (ex.: 10.00). null = frete calculado no WhatsApp.
-   Com valor definido, a lista mostra "Entrega" ou "Retirar" e o Pix já cobra produtos + frete. */
-const FRETE = { valor: 4.00, gratisAcima: 64.99, onde: "São Paulo e região" };
+/* ===== FRETE POR DISTÂNCIA =====
+   O cliente digita o CEP, o site acha o endereço e a distância de carro a partir do nosso CEP de saída
+   (o CEP de saída fica em netlify/functions/frete.mjs ou na variável ORIGEM_CEP do Netlify).
+   porKm: valor cobrado por km rodado. minimo: frete mínimo (entregas bem perto).
+   maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
+   arredonda: arredonda o frete para cima, de 0,50 em 0,50.
+   gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
+const FRETE = { porKm: 1.50, minimo: 6.00, maxKm: 20, arredonda: 0.50, gratisAcima: 64.99, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -840,8 +874,13 @@ function desenharProdutos(){
 }
 
 function desenharEssencias(){
-  $("#essencias-lista").innerHTML = Object.entries(ESSENCIAS).map(([n,e])=>`
-    <div class="ess"><div class="bola" style="background:${e.cor}"></div><h3>${n}</h3><p>${e.notas}</p><small>${e.em.toUpperCase()}</small></div>`).join("");
+  const grupos = [["Sabonetes", "sabonete"], ["Velas", "vela"]];
+  $("#essencias-lista").innerHTML = grupos.map(([titulo, em])=>{
+    const itens = Object.entries(ESSENCIAS).filter(([n,e])=>e.em.toLowerCase().includes(em));
+    return !itens.length ? "" : `<div class="ess-grupo"><h3 class="ess-titulo">${titulo} <small>${itens.length} essências</small></h3><div class="ess-grade">`
+      + itens.map(([n,e])=>`<div class="ess"><h4><i class="bola" style="background:${e.cor}"></i>${n}</h4><p>${e.notas}</p></div>`).join("")
+      + `</div></div>`;
+  }).join("");
 }
 
 /* ----- cupom e totais ----- */
@@ -864,10 +903,12 @@ function calcular(){
   if(c && c.tipo==="porcento") desconto = Math.round(soma*c.valor)/100;
   if(c && c.tipo==="reais") desconto = Math.min(c.valor, soma);
   const produtos = soma - desconto;
-  const fixo = FRETE.valor != null, ret = retirada();
-  const gratis = fixo && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
-  const frete = fixo && !ret && !gratis ? FRETE.valor : 0;
-  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, frete, total: produtos + frete};
+  const fixo = true, ret = retirada();
+  const fora = !ret && !!destino && destino.km > FRETE.maxKm;
+  const gratis = !fora && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
+  const frete = ret || gratis ? 0 : destino && !fora ? valorFrete(destino.km) : null;
+  const pendente = frete === null;
+  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, fora, pendente, frete, total: produtos + (frete||0)};
 }
 
 function mensagem(){
@@ -878,17 +919,55 @@ function mensagem(){
   if(k.temValor){
     totais = `\n\nProdutos: ${reais(k.soma)}`;
     if(k.cupom) totais += `\nCupom ${k.cupom.codigo}${k.cupom.primeiraCompra?" (primeira compra)":""}: ${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}`;
-    if(k.fixo) totais += `\n${k.ret ? "Retirada (sem frete)" : k.gratis ? "Frete: grátis" : `Frete: ${reais(k.frete)}`}\nTotal: ${reais(k.total)}`;
-    else totais += `\nTotal dos produtos: ${reais(k.produtos)}`;
+    if(k.pendente) totais += `\nTotal dos produtos: ${reais(k.produtos)}`;
+    else totais += `\n${k.ret ? "Retirada (sem frete)" : k.gratis ? "Frete: grátis" : `Frete (${kmTxt(destino.km)}): ${reais(k.frete)}`}\nTotal: ${reais(k.total)}`;
   }
-  const pix = pagarPix && k.temValor ? `\n\nVou pagar pelo Pix do site (${reais(k.total)}) e envio o comprovante aqui.` : "";
-  const fim = !k.fixo ? "Pode me passar o frete para o meu CEP e o prazo?" : k.ret ? "Quero retirar. Pode me passar o local e o horário?" : "Vou mandar o endereço de entrega. Qual o prazo?";
-  return `Olá! Vi o catálogo da SAROM e gostaria de fazer um pedido:\n\n${linhas}${totais}${pix}\n\n${fim}`;
+  const endTxt = !k.ret && destino ? `\n\nEntrega: ${enderecoTxt()}` : "";
+  const pix = pagarPix && k.temValor && !k.pendente ? `\n\nVou pagar pelo Pix do site (${reais(k.total)}) e envio o comprovante aqui.` : "";
+  const fim = k.ret ? "Quero retirar. Pode me passar o local e o horário?" : k.fora ? "Meu endereço fica fora da área de entrega do site. Conseguem entregar? Qual o frete e o prazo?" : !destino ? "Pode me passar o frete para o meu CEP e o prazo?" : "Qual o prazo de entrega?";
+  return `Olá! Vi o catálogo da SAROM e gostaria de fazer um pedido:\n\n${linhas}${totais}${endTxt}${pix}\n\n${fim}`;
 }
 /* ----- Pix (BR Code estático, padrão do Banco Central) ----- */
 let pagarPix = false;
-const retirada = () => FRETE.valor != null && document.querySelector('input[name=entrega][value=retirada]').checked;
+const retirada = () => document.querySelector('input[name=entrega][value=retirada]').checked;
 document.querySelectorAll('input[name=entrega]').forEach(r=>r.onchange=()=>atualizarLista());
+/* ----- frete por CEP ----- */
+let destino = null; try { destino = JSON.parse(localStorage.getItem("sarom-destino")) || null; } catch(e) {}
+const salvarDestino = () => { try { localStorage.setItem("sarom-destino", JSON.stringify(destino)); } catch(e) {} };
+const kmTxt = km => km.toLocaleString("pt-BR",{maximumFractionDigits:1}) + " km";
+function valorFrete(km){
+  const passo = FRETE.arredonda || 0.01;
+  return Math.max(FRETE.minimo, Math.ceil(Math.round(km*FRETE.porKm*100)/100/passo - 1e-9)*passo);
+}
+const cepFmt = c => c.replace(/\D/g,"").replace(/^(\d{5})(\d)/,"$1-$2");
+function enderecoTxt(){
+  const d = destino; if(!d) return "";
+  const rua = [d.rua, d.numero].filter(Boolean).join(", ");
+  return [rua + (d.compl ? ` (${d.compl})` : ""), d.bairro, d.cidade && `${d.cidade}/${d.uf}`].filter(Boolean).join(" – ") + ` – CEP ${cepFmt(d.cep)}`;
+}
+async function calcularFrete(){
+  const cep = $("#cep-cod").value.replace(/\D/g,"");
+  const st = $("#cep-end");
+  if(cep.length !== 8){ st.className = "cep-end erro"; st.textContent = "Digite um CEP com 8 números."; return; }
+  if(destino && destino.cep === cep) return atualizarLista();
+  st.className = "cep-end"; st.textContent = "Calculando...";
+  $("#cep-calc").disabled = true;
+  try {
+    const r = await fetch("/api/frete?cep=" + cep);
+    const d = await r.json();
+    if(!r.ok || !Number.isFinite(d.km)) throw new Error(d.erro || "Não conseguimos calcular o frete agora.");
+    destino = {cep, rua:d.rua, bairro:d.bairro, cidade:d.cidade, uf:d.uf, km:d.km, numero:"", compl:""};
+    salvarDestino(); atualizarLista();
+    if(destino.km <= FRETE.maxKm) $("#cep-numero").focus();
+  } catch(e) {
+    destino = null; salvarDestino(); atualizarLista();
+    st.className = "cep-end erro"; st.textContent = (e.message && !/fetch|JSON|network/i.test(e.message) ? e.message : "Não conseguimos calcular o frete agora.") + " Se preferir, envie o pedido e combinamos o frete no WhatsApp.";
+  } finally { $("#cep-calc").disabled = false; }
+}
+$("#cep-calc").onclick = calcularFrete;
+$("#cep-cod").oninput = e => { e.target.value = cepFmt(e.target.value).slice(0,9); };
+$("#cep-cod").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); calcularFrete(); } };
+["numero","compl"].forEach(c => $("#cep-"+(c==="numero"?"numero":"compl")).oninput = e => { if(destino){ destino[c] = e.target.value.trim(); salvarDestino(); $("#enviar").href = zapLink(mensagem()); } });
 const semAcento = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
 const campo = (id, v) => id + String(v.length).padStart(2,"0") + v;
 function crc16(t){ let c = 0xFFFF;
@@ -930,13 +1009,24 @@ function atualizarLista(){
   });
   $("#enviar").href = zapLink(mensagem());
   const k = calcular();
-  $("#entrega").hidden = !(k.fixo && lista.length);
-  $("#entrega-txt").textContent = k.fixo ? `Entrega em ${FRETE.onde} (frete ${reais(FRETE.valor)}${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}`:""})` : "";
+  $("#entrega").hidden = !lista.length;
+  $("#entrega-txt").textContent = `Entrega em ${FRETE.onde} (frete pela distância${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}`:""})`;
+  $("#cep").hidden = k.ret;
+  if(destino && document.activeElement !== $("#cep-cod")) $("#cep-cod").value = cepFmt(destino.cep);
+  if(destino){
+    const st = $("#cep-end");
+    st.className = "cep-end" + (k.fora ? " erro" : "");
+    st.innerHTML = `${[destino.rua, destino.bairro, destino.cidade && `${destino.cidade}/${destino.uf}`].filter(Boolean).map(t=>t.replace(/</g,"&lt;")).join(" – ")}<br>`
+      + (k.fora ? `Fica a ${kmTxt(destino.km)}, fora da nossa área de entrega (até ${FRETE.maxKm} km). Envie o pedido no WhatsApp que a gente vê como entregar, ou escolha retirar.`
+        : `<b>${kmTxt(destino.km)} · frete ${k.gratis ? "grátis" : reais(valorFrete(destino.km))}</b>`);
+    $("#cep-numero").value = destino.numero || ""; $("#cep-compl").value = destino.compl || "";
+  }
+  $("#cep-num").hidden = !destino || k.fora;
   const msg = $("#cupom-msg");
   if(document.activeElement !== $("#cupom-cod")) $("#cupom-cod").value = cupomAtual;
   msg.className = "cupom-msg" + (k.cupom ? " ok" : k.erroCupom ? " erro" : "");
   msg.textContent = !lista.length ? "" : k.cupom ? `Cupom ${k.cupom.codigo} aplicado: ${k.cupom.texto}.${k.cupom.primeiraCompra?" Válido só na primeira compra.":""}` : (k.erroCupom || "");
-  const mostraBarra = k.temValor && k.fixo && !k.ret && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
+  const mostraBarra = k.temValor && !k.ret && !k.fora && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
   $("#progresso").hidden = !mostraBarra;
   if(mostraBarra){
     const falta = Math.max(0, Math.round((FRETE.gratisAcima - k.produtos)*100)/100);
@@ -946,13 +1036,12 @@ function atualizarLista(){
   }
   $("#resumo").innerHTML = !k.temValor ? "" : `<div><span>Produtos</span><span>${reais(k.soma)}</span></div>`
     + (k.cupom ? `<div class="desc"><span>Cupom ${k.cupom.codigo}</span><span>${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}</span></div>` : "")
-    + (k.fixo ? `<div><span>Frete</span><span>${k.ret ? "retirada" : k.gratis ? "grátis" : reais(k.frete)}</span></div>` : "");
-  $("#lista-total").textContent = !k.temValor ? "" : k.fixo ? `Total: ${reais(k.total)}` : `Total: ${reais(k.produtos)} + frete conforme o CEP`;
-  if(!k.temValor) pagarPix = false;
-  $("#pix-abrir").hidden = !k.temValor || pagarPix;
+    + `<div><span>Frete</span><span>${k.ret ? "retirada" : k.gratis ? "grátis" : k.fora ? "a combinar" : k.pendente ? "digite o CEP" : reais(k.frete)}</span></div>`;
+  $("#lista-total").textContent = !k.temValor ? "" : !k.pendente ? `Total: ${reais(k.total)}` : `Total: ${reais(k.produtos)} + frete`;
+  if(!k.temValor || k.pendente) pagarPix = false;
+  $("#pix-abrir").hidden = !k.temValor || k.pendente || pagarPix;
   $("#pix").hidden = !(k.temValor && pagarPix);
-  $("#pix-explica").textContent = !k.fixo ? "Valor dos produtos. O frete é combinado no WhatsApp e pago à parte. Depois de pagar, envie o pedido e o comprovante no WhatsApp."
-    : (k.ret ? "Produtos, com retirada sem frete." : k.frete ? "Produtos + frete." : "Produtos, com frete grátis.") + (k.cupom ? " Desconto do cupom já aplicado." : "") + " Depois de pagar, envie o pedido e o comprovante no WhatsApp.";
+  $("#pix-explica").textContent = (k.ret ? "Produtos, com retirada sem frete." : k.frete ? "Produtos + frete." : "Produtos, com frete grátis.") + (k.cupom ? " Desconto do cupom já aplicado." : "") + " Depois de pagar, envie o pedido e o comprovante no WhatsApp.";
   if(k.temValor && pagarPix) desenharPix(k.total);
 }
 /* ----- Monte seu kit ----- */
@@ -1092,7 +1181,7 @@ function paginaProduto(id){
       <p class="desc">${p.desc}</p>
       <p class="preco">${p.preco ? reais(p.preco) : "Consulte o valor"}</p>
       <span class="rotulo">Escolha a essência (${p.aromas.length} opções)</span>
-      <div class="aromas">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}">${a}</button>`).join("")}</div>
+      <div class="aromas${p.aromas.length>4?" muitos":""}">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>
       <p class="nota" id="pg-nota">${notas(sel)}</p>
       <label class="rotulo" for="pg-obs">Observações (opcional)</label>
       <textarea id="pg-obs" maxlength="250" placeholder="Ex.: é para presente, recado para o cartão, data que precisa receber..."></textarea>
@@ -1160,7 +1249,7 @@ function desenharMural(){
     const d = Object.fromEntries(new FormData(fm));
     if(!muralAtivo()) return aviso("Prévia: comentários ainda não estão ligados");
     const r = await api("/rest/v1/comentarios",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({post_id:fm.dataset.post,nome:d.nome,texto:d.texto})});
-    fm.reset(); aviso(r.ok ? "Comentário enviado! Ele aparece depois da revisão." : "Não deu para enviar agora. Tente de novo.");
+    fm.reset(); aviso(r.ok ? "Comentário enviado! Obrigado." : "Não deu para enviar agora. Tente de novo.");
   });
 }
 async function carregarMural(){
@@ -1186,7 +1275,7 @@ $("#mural-midia").onchange = e => {
 $("#mural-form").onsubmit = async e => {
   e.preventDefault();
   const fm = e.target, d = new FormData(fm), st = $("#mural-status");
-  if(!muralAtivo()){ st.textContent = "Prévia: o envio ainda não está ligado. Depois de aprovado, os posts vão para revisão e aparecem aqui."; return; }
+  if(!muralAtivo()){ st.textContent = "Prévia: o envio ainda não está ligado."; return; }
   $("#mural-enviar").disabled = true; st.textContent = "Enviando...";
   try{
     const midias = [];
@@ -1201,7 +1290,7 @@ $("#mural-form").onsubmit = async e => {
       body:JSON.stringify({nome:d.get("nome"),produto:d.get("produto"),texto:d.get("texto"),midias})});
     if(!r.ok) throw new Error("post");
     fm.reset(); $("#mural-prev").innerHTML="";
-    st.textContent = "Obrigado! Seu depoimento foi enviado e aparece no site depois da revisão.";
+    st.textContent = "Obrigado! Seu depoimento foi enviado.";
   }catch(err){ st.textContent = "Não deu para enviar agora. Tente de novo em alguns minutos."; }
   $("#mural-enviar").disabled = false;
 };
