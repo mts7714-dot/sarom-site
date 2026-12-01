@@ -4,7 +4,7 @@
    (localização do CEP) e OSRM (distância pelas ruas).
    CEP de saída: variável ORIGEM_CEP no Netlify (Project configuration > Environment variables)
    ou, se ela não existir, o valor abaixo. */
-const ORIGEM_PADRAO = "01310100";
+const ORIGEM_PADRAO = "06753390";
 const UA = { "User-Agent": "SAROM-site/1.0 (sarom-aromas.netlify.app)" };
 
 const json = (corpo, status = 200) => new Response(JSON.stringify(corpo), {
