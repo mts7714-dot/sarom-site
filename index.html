@@ -80,7 +80,7 @@
   .card .foto{position:relative;aspect-ratio:1/1;background:var(--creme2)}
   .card .foto img,.card .foto svg{width:100%;height:100%;object-fit:cover}
   .card .foto img{object-position:50% 72%}
-  .etiqueta{position:absolute;left:10px;top:10px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--marrom2)}
+  .etiqueta{position:absolute;z-index:1;left:10px;top:10px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--marrom2)}
   .etiqueta.breve{background:var(--marrom2);color:#FFF4CC}
   .card .info{padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
   .card .linha{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--salvia)}
@@ -92,20 +92,71 @@
   .aromas button{border:1px solid var(--linha);background:var(--creme);color:var(--texto);border-radius:999px;padding:5px 12px;font:13.5px Jost,sans-serif;cursor:pointer}
   .aromas button[aria-pressed=true]{border-color:var(--dourado);background:#F6E7CF;color:var(--marrom)}
   /* REGRA: aroma + preço + botão sempre no fim do card, na mesma linha em todos */
+  /* carrossel de fotos do produto */
+  .card .foto,.pg .foto{overflow:hidden}
+  .carrossel{position:absolute;inset:0;overflow:hidden}
+  .pg .foto{position:relative}
+  .trilho{display:flex;height:100%;transition:transform .6s ease}
+  .slide{flex:0 0 100%;height:100%;position:relative;overflow:hidden}
+  .slide img,.slide svg{width:100%;height:100%;object-fit:cover;object-position:50% 72%;display:block}
+  .slide.inteira::before{content:"";position:absolute;inset:-24px;background:var(--bg) center/cover;filter:blur(18px);opacity:.75}
+  .slide.inteira img{position:relative;object-fit:contain;object-position:50% 50%}
+  .slide.sem-foto{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--creme2),#F6E7CF)}
+  .slide.sem-foto span{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--marrom2);text-align:center;padding:12px}
+  .slide.sem-foto i{width:46px;height:46px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .slide.sem-foto b{font:500 20px "Cormorant Garamond",serif}
+  .slide.sem-foto small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--suave)}
+  .pontos{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;z-index:1}
+  .pontos button{width:8px;height:8px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.65);box-shadow:0 0 0 1px rgba(110,69,21,.25);cursor:pointer}
+  .pontos button[aria-current=true]{background:var(--marrom2);width:18px;border-radius:999px}
+  .card h3 a{color:inherit;text-decoration:none}
+  .card .preco-linha{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:4px;border-top:1px dashed var(--linha)}
+  .ess-atual{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--marrom2);min-width:0}
+  .ess-atual span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ess-atual i,.ess-escolha i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
+  .card .preco-linha .preco{white-space:nowrap}
+  .ess-escolha{display:flex;align-items:center;gap:8px;border:1px solid var(--linha);border-radius:999px;background:var(--creme);padding:0 12px}
+  .ess-escolha select{flex:1;min-width:0;border:0;background:transparent;padding:8px 0;font:14.5px Jost,sans-serif;color:var(--texto);cursor:pointer}
+  .rotulo small{color:var(--suave)}
+  @media (prefers-reduced-motion: reduce){ .trilho{transition:none} }
   .card .base{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px}
   .card .acoes{padding-top:8px;display:flex;gap:8px}
   .card .acoes .botao{flex:1;justify-content:center;padding:11px 14px;font-size:14px}
   .aviso-ilustr{font-size:12px;color:var(--suave);font-style:italic}
 
   /* essências */
-  .essencias{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-  .ess{background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:18px}
-  .ess .bola{width:34px;height:34px;border-radius:50%;margin-bottom:10px;border:1px solid rgba(0,0,0,.06)}
-  .ess h3{font-size:22px}
-  .ess p{margin:4px 0 8px;color:var(--suave);font-size:14.5px}
-  .ess small{color:var(--salvia);font-size:12.5px;letter-spacing:.04em}
+  .essencias{display:flex;flex-direction:column;gap:28px}
+  .ess-titulo{font-size:24px;margin:0 0 12px;display:flex;align-items:baseline;gap:10px}
+  .ess-titulo small{font:13px Jost,sans-serif;color:var(--salvia);letter-spacing:.04em;text-transform:uppercase}
+  .ess-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .ess{background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:16px}
+  .ess h4{margin:0;font:600 20px "Cormorant Garamond",serif;color:var(--marrom);display:flex;align-items:center;gap:10px;line-height:1.15}
+  .ess .bola{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
+  .ess p{margin:6px 0 0;color:var(--suave);font-size:14.5px}
+  @media (max-width:760px){
+    .ess-grade{grid-template-columns:1fr 1fr;gap:8px}
+    .ess{padding:10px 11px;border-radius:12px}
+    .ess h4{font-size:16.5px;gap:7px}
+    .ess .bola{width:14px;height:14px}
+    .ess p{font-size:12.5px;line-height:1.35;margin-top:4px}
+  }
 
   /* como comprar */
+  /* linhas recolhidas (essências e como comprar): abre ao tocar */
+  .essencias{gap:10px}
+  .recolhe{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:14px 46px 14px 18px;position:relative}
+  .recolhe::-webkit-details-marker{display:none}
+  .recolhe:after{content:"+";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--dourado);line-height:1}
+  details[open]>.recolhe:after{content:"−"}
+  details[open]>.recolhe{margin-bottom:12px}
+  .recolhe-txt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+  .recolhe-txt b{font:600 22px "Cormorant Garamond",serif;color:var(--marrom)}
+  .recolhe-txt small{font:13px Jost,sans-serif;color:var(--salvia);letter-spacing:.04em;text-transform:uppercase}
+  .bolinhas{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:40%}
+  .bolinhas i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.08)}
+  .comprar-recolhe{max-width:760px;margin:0 auto}
+  .comprar-recolhe[open]{max-width:none}
+  .comprar-recolhe[open]>.recolhe{max-width:760px;margin:0 auto 18px}
   .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:p}
   .passo{background:var(--creme2);border-radius:16px;padding:22px}
   .passo:before{counter-increment:p;content:counter(p);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--marrom2);color:#FFF4CC;border:1px solid var(--ouro);font-family:"Cormorant Garamond",serif;font-size:20px;margin-bottom:10px}
@@ -142,7 +193,12 @@
   .pg .desc{color:var(--suave);margin:0 0 14px}
   .pg .preco{font-size:24px;font-weight:500;color:var(--marrom);margin:0 0 18px}
   .pg .rotulo{display:block;margin:0 0 8px}
-  .pg .aromas button{padding:7px 14px;font-size:14.5px}
+  .pg .aromas button{padding:7px 14px;font-size:14.5px;display:inline-flex;align-items:center;gap:7px}
+  .pg .aromas button i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
+  @media (max-width:760px){
+    .pg .aromas.muitos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .pg .aromas.muitos button{padding:7px 10px;font-size:14px;text-align:left;line-height:1.2}
+  }
   .pg .nota{margin:10px 0 18px;color:var(--suave);font-size:14px;min-height:20px}
   .pg textarea{width:100%;min-height:84px;border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font:15px Jost,sans-serif;background:var(--branco);color:var(--texto);resize:vertical}
   .pg .compra{display:flex;gap:12px;align-items:center;margin-top:18px}
@@ -183,6 +239,18 @@
   .entrega[hidden]{display:none}
   .entrega label{display:flex;gap:8px;align-items:center;cursor:pointer}
   .entrega input{accent-color:var(--marrom)}
+  .cep{margin:2px 0 0 24px;display:flex;flex-direction:column;gap:8px}
+  .cep[hidden]{display:none}
+  .cep-linha{display:flex;gap:8px}
+  .cep input{flex:1;min-width:0;border:1px solid var(--linha);border-radius:999px;padding:9px 14px;font:15px Jost,sans-serif;background:#fff;color:var(--texto)}
+  .cep .botao{padding:9px 16px}
+  .cep-end{font-size:13.5px;color:var(--suave);line-height:1.4}
+  .cep-end b{color:var(--marrom);font-weight:500}
+  .cep-end.erro{color:#A33A2A}
+  .cep-end:empty{display:none}
+  .cep-num{display:flex;gap:8px}
+  .cep-num[hidden]{display:none}
+  .cep-num input:first-child{flex:0 0 96px}
 
   /* lista de pedido */
   .duvida-btn{flex:none;display:inline-flex;align-items:center;gap:8px;background:var(--branco);color:var(--marrom);border:1px solid var(--dourado);border-radius:999px;padding:5px 14px 5px 5px;text-decoration:none;font:500 14px/1.2 Jost,sans-serif;white-space:nowrap;transition:transform .2s;margin-left:22px}
@@ -409,6 +477,7 @@
   <section id="como-comprar">
     <div class="wrap">
       <div class="titulo"><h2>Como comprar</h2><div class="enfeite"></div></div>
+      <details class="comprar-recolhe" id="comprar-detalhes"><summary class="recolhe"><span class="recolhe-txt"><b>Ver como comprar</b> <small>pedido, frete, retirada e pagamento</small></span></summary>
       <div class="passos">
         <div class="passo"><h3>Escolha</h3><p>Veja os produtos, escolha o aroma e toque em “Adicionar”. Pode montar uma lista com vários itens.</p></div>
         <div class="passo"><h3>Envie pelo WhatsApp</h3><p>Sua lista vai pronta, com os valores, para o nosso WhatsApp. Lá confirmamos o endereço e o prazo.</p></div>
@@ -416,10 +485,11 @@
       </div>
       <div class="infos">
         <div class="info-box"><div class="ic">📍</div><h4>Onde entregamos</h4><p>São Paulo capital e região.</p></div>
-        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>R$ 4,00 fixo em São Paulo e região. Grátis nas compras a partir de R$ 64,99.</p></div>
+        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 74,99.</p></div>
         <div class="info-box"><div class="ic">🤝</div><h4>Retirada</h4><p>Também dá para retirar, sem frete. Combinamos o local e o horário.</p></div>
         <div class="info-box"><div class="ic">💳</div><h4>Pagamento</h4><p>Pix ou cartão.</p></div>
       </div>
+      </details>
       <p style="text-align:center;margin-top:28px"><a class="botao zap" id="zap-geral" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a></p>
     </div>
   </section>
@@ -458,7 +528,7 @@
             <li>Uso externo. Guarde em local fresco e sem sol direto.</li>
           </ul></details>
         <details><summary>Vocês entregam onde? Quanto custa o frete?</summary>
-          <p>Entregamos em São Paulo capital e região. O frete é fixo: R$ 4,00, e fica grátis nas compras a partir de R$ 64,99. Se preferir, pode retirar sem frete.</p></details>
+          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 74,99. Se preferir, pode retirar sem frete.</p></details>
         <details><summary>Quais as formas de pagamento?</summary>
           <p>Pix ou cartão. Combinamos tudo pelo WhatsApp.</p></details>
         <details><summary>Qual o prazo?</summary>
@@ -512,7 +582,6 @@
     <label>Fotos ou vídeos <small>(até 4 arquivos, vídeos de até 50 MB)</small><input name="midia" id="mural-midia" type="file" accept="image/*,video/*" multiple></label>
     <div class="mural-prev" id="mural-prev"></div>
     <label class="check"><input type="checkbox" required> Autorizo a SAROM a mostrar meu nome, comentário, fotos e vídeos no site.</label>
-    <p class="mural-aviso">Seu post aparece no site depois de uma rápida revisão da nossa equipe.</p>
     <p class="mural-status" id="mural-status" aria-live="polite"></p>
     <div class="rodape">
       <button class="botao claro" type="button" id="mural-fechar">Cancelar</button>
@@ -539,6 +608,11 @@
     </div>
     <div class="entrega" id="entrega" hidden>
       <label><input type="radio" name="entrega" value="entrega" checked> <span id="entrega-txt">Entrega</span></label>
+      <div class="cep" id="cep" hidden>
+        <div class="cep-linha"><input id="cep-cod" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Seu CEP" aria-label="CEP de entrega"><button class="botao claro" type="button" id="cep-calc">Calcular frete</button></div>
+        <p class="cep-end" id="cep-end" aria-live="polite"></p>
+        <div class="cep-num" id="cep-num" hidden><input id="cep-numero" placeholder="Número" autocomplete="address-line2" aria-label="Número"><input id="cep-compl" placeholder="Complemento (opcional)" aria-label="Complemento"></div>
+      </div>
       <label><input type="radio" name="entrega" value="retirada"> Retirar com a gente (sem frete)</label>
     </div>
     <div class="progresso" id="progresso" hidden><p id="progresso-txt"></p><div class="barra"><i id="progresso-barra"></i></div></div>
@@ -582,10 +656,14 @@ const MURAL = {   // projeto Supabase "sarom-site". A chave abaixo é pública (
    nome: nome do recebedor, sem acento, até 25 letras. cidade: sem acento, até 15 letras. */
 const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cidade: "SAO PAULO" };
 
-/* ===== FRETE FIXO =====
-   valor: frete fixo para entrega em São Paulo e região (ex.: 10.00). null = frete calculado no WhatsApp.
-   Com valor definido, a lista mostra "Entrega" ou "Retirar" e o Pix já cobra produtos + frete. */
-const FRETE = { valor: 4.00, gratisAcima: 64.99, onde: "São Paulo e região" };
+/* ===== FRETE POR DISTÂNCIA =====
+   O cliente digita o CEP, o site acha o endereço e a distância de carro a partir do nosso CEP de saída
+   (o CEP de saída fica em netlify/functions/frete.mjs ou na variável ORIGEM_CEP do Netlify).
+   porKm: valor cobrado por km rodado. minimo: frete mínimo (entregas bem perto).
+   maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
+   arredonda: arredonda o frete para cima, de 0,50 em 0,50.
+   gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
+const FRETE = { porKm: 1.70, minimo: 6.00, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -610,76 +688,85 @@ const ESSENCIAS = {
   "Peony Garden":       {cor:"#E7A3B8", notas:"Floral, romântico e delicado.", em:"Sabonete"},
   "Camomila":           {cor:"#F1DC8A", notas:"Suave e calmante, ótima para relaxar.", em:"Sabonete"},
   "Sweet Vanilla":      {cor:"#F0DDB4", notas:"Doce, cremoso e aconchegante.", em:"Sabonete"},
-  "Capim-Limão":        {cor:"#C9D3A2", notas:"Fresco, cítrico e revigorante.", em:"Sabonete e vela"},
-  "Limão Siciliano":    {cor:"#F2E66B", notas:"Cítrico, limpo e energizante.", em:"Sabonete"},
-  "Lavanda":            {cor:"#C7B8DC", notas:"Floral e calmante, ideal para relaxar.", em:"Sabonete"},
-  "Bambu":              {cor:"#B9C9A3", notas:"Verde, limpo e leve.", em:"Sabonete"},
+  "Capim-Limão":        {cor:"#C9D3A2", notas:"Fresco, cítrico e revigorante.", em:"Sabonete, vela e casa"},
+  "Limão Siciliano":    {cor:"#F2E66B", notas:"Cítrico e refrescante, com toque sofisticado.", em:"Sabonete e casa"},
+  "Lavanda":            {cor:"#C7B8DC", notas:"Floral e calmante, ideal para relaxar.", em:"Sabonete e casa"},
+  "Bamboo":             {cor:"#B9C9A3", notas:"Verde e leve: frescor natural e equilíbrio.", em:"Sabonete e casa"},
   "Masculino":          {cor:"#4A5468", notas:"Fresco e marcante, pensado para ele (For Men).", em:"Sabonete"},
   "Gengibre e Pimenta": {cor:"#EFE5CF", notas:"Quente, picante e marcante.", em:"Vela"},
   "Frutas Vermelhas":   {cor:"#F2A99A", notas:"Doce e vibrante, com notas de amora e framboesa.", em:"Vela"},
   "Mirra com Pimenta":  {cor:"#8DBF5A", notas:"Amadeirado, quente e envolvente.", em:"Vela"},
   "Chá Branco":         {cor:"#EDE8CF", notas:"Leve, limpo e relaxante.", em:"Vela"},
+  "Brasileira":         {cor:"#E8907A", notas:"Tropical e floral, alegre como o Brasil.", em:"Casa"},
+  "Graciosa":           {cor:"#E2B3C4", notas:"Floral delicado e sofisticado.", em:"Casa"},
+  "Vanilla Sugar":      {cor:"#EBD3A8", notas:"Baunilha cremosa com toque adocicado.", em:"Casa"},
 };
 
-/* Essências dos sabonetes (usadas no massageador, no kit lembrancinha e nos kits).
-   Difusor e home spray vão usar estas mesmas quando chegarem as fotos. */
-const ESS_DESTAQUE = ["Flor de Cerejeira","Maracujá","Morango","Lavanda"];   // as 4 que aparecem no card; o resto fica em "+ opções"
+/* Essências dos sabonetes (usadas também no massageador, no kit lembrancinha e nos kits). */
 const ESS_SABONETE = ["Flor de Cerejeira","Maracujá","Morango","Maçã com Canela","Peony Garden","Camomila",
-  "Sweet Vanilla","Capim-Limão","Limão Siciliano","Lavanda","Bambu","Masculino"];
+  "Sweet Vanilla","Capim-Limão","Limão Siciliano","Lavanda","Bamboo","Masculino"];
+
+/* Essências da Linha Casa (difusor de varetas e home spray) */
+const ESS_CASA = ["Lavanda","Bamboo","Brasileira","Graciosa","Vanilla Sugar","Limão Siciliano","Capim-Limão"];
+
+/* Essências das velas (vela 40 g e mini vela 20 g) */
+const ESS_VELA = ["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","Chá Branco","Capim-Limão"];
 
 /* Produtos. REGRAS:
-   1) Um card para cada produto + aroma, cada um com a sua foto.
-   2) Aroma, preço e botão ficam sempre alinhados no fim do card (bloco .base),
+   1) Um card por PRODUTO. O cliente escolhe a essência no card e a foto muda junto.
+      As fotos passam sozinhas em loop (carrossel) até o cliente escolher uma essência.
+   2) Essência, preço e botão ficam sempre alinhados no fim do card (bloco .base),
       não importa o tamanho do título ou da descrição. Todo card novo segue isso sozinho.
-   Para um aroma novo, copie um card, troque id, nome, foto e aromas.
+   fotos: { "Essência": "img/arquivo.jpg" } ou { "Essência": ["img/arquivo.jpg", "50% 60%"] } (o 2º valor ajusta o enquadramento).
+      Essência sem foto mostra um quadro discreto com o nome dela ("foto em breve").
+   tam: tamanho que vai junto do nome na lista e no WhatsApp (ex.: "90 g").
    preco: deixe null para mostrar "Consulte o valor".
-   foto: caminho da foto real. ilustr: desenho ilustrativo (produto ainda não criado). */
+   ilustr: desenho ilustrativo usado quando o produto ainda não tem nenhuma foto. */
 const PRODUTOS = [
-  {id:"sab-maracuja", cat:"Sabonetes", linha:"Sabonete artesanal", nome:"Sabonete Maracujá",
-   desc:"Glicerinado com sementes esfoliantes. Embalado e etiquetado, pronto para presentear.",
-   foto:"img/sabonete-maracuja.jpg", aromas:["Maracujá"], preco:9.99},
-  {id:"sab-morango", cat:"Sabonetes", linha:"Sabonete artesanal", nome:"Sabonete Morango",
-   desc:"Cremoso, com sementes esfoliantes e aroma doce de morango.",
-   foto:"img/sabonete-morango.jpg", aromas:["Morango"], preco:9.99},
-  {id:"sab-masculino", cat:"Sabonetes", linha:"Sabonete artesanal", nome:"Sabonete Masculino",
-   desc:"Glicerinado, com aroma fresco e marcante. Um presente certeiro para ele.",
-   foto:"img/sabonete-masculino.jpg", pos:"50% 62%", aromas:["Masculino"], preco:9.99},
+  {id:"sabonete", cat:"Sabonetes", linha:"Sabonete artesanal · 90 g", nome:"Sabonete 90 g", tam:"90 g",
+   desc:"Sabonete de 90 g, com base glicerinada e sementes esfoliantes. Embalado e etiquetado, pronto para presentear. São 12 essências.",
+   aromas:ESS_SABONETE, preco:9.99,
+   fotos:{"Flor de Cerejeira":["img/sabonete-flor-cerejeira.jpg","50% 62%"], "Maracujá":"img/sabonete-maracuja.jpg",
+          "Morango":"img/sabonete-morango.jpg", "Masculino":["img/sabonete-masculino.jpg","50% 62%"]}},
   {id:"sab-massageador", cat:"Sabonetes", linha:"Sabonete massageador", nome:"Sabonete Massageador",
-   desc:"Formato com bolinhas que massageiam a pele durante o banho.",
-   foto:"img/sabonete-massageador.jpg", pos:"50% 62%", aromas:ESS_SABONETE, preco:12.00},
-  {id:"sab-cerejeira", cat:"Sabonetes", linha:"Sabonete artesanal", nome:"Sabonete Flor de Cerejeira",
-   desc:"Glicerinado, em barra, com aroma floral suave e delicado.",
-   foto:"img/sabonete-flor-cerejeira.jpg", pos:"50% 62%", aromas:["Flor de Cerejeira"], preco:9.99},
-  {id:"vela40-gengibre", cat:"Velas", linha:"Vela 40 g", nome:"Vela Gengibre e Pimenta",
-   desc:"Quente e marcante. Cera vegetal de coco em pote de vidro com tampa dourada.",
-   foto:"img/vela-gengibre-pimenta.jpg", aromas:["Gengibre e Pimenta"], preco:14.99},
-  {id:"vela40-frutas", cat:"Velas", linha:"Vela 40 g", nome:"Vela Frutas Vermelhas",
-   desc:"Doce e vibrante. Cera vegetal de coco em pote de vidro com tampa dourada.",
-   foto:"img/vela-frutas-vermelhas.jpg", aromas:["Frutas Vermelhas"], preco:14.99},
-  {id:"vela40-mirra", cat:"Velas", linha:"Vela 40 g", nome:"Vela Mirra com Pimenta",
-   desc:"Amadeirada e envolvente. Cera vegetal de coco em pote de vidro com tampa dourada.",
-   foto:"img/vela-mirra-pimenta.jpg", pos:"50% 72%", aromas:["Mirra com Pimenta"], preco:14.99},
-  {id:"vela40-cha", cat:"Velas", linha:"Vela 40 g", nome:"Vela Chá Branco",
-   desc:"Leve e relaxante. Cera vegetal de coco em pote de vidro com tampa dourada.",
-   foto:"img/vela-cha-branco.jpg", pos:"50% 75%", aromas:["Chá Branco"], preco:14.99},
-  {id:"mini-capim", cat:"Velas", linha:"Mini vela 20 g", nome:"Mini vela Capim-Limão",
-   desc:"Fresca e cítrica. Pequena, com tampa, prática para levar e ótima como lembrancinha.",
-   foto:"img/vela-lata-capim-limao.jpg", aromas:["Capim-Limão"], preco:8.99},
-  {id:"difusor", cat:"Aromatizadores", linha:"Aromatizador · 200 ml", nome:"Difusor de varetas",
-   desc:"Frasco de 200 ml que perfuma o ambiente por semanas, sem chama. Aromas em breve.",
-   ilustr:"difusor", breve:true, aromas:[], preco:null},
-  {id:"spray", cat:"Aromatizadores", linha:"Aromatizador · 150 g", nome:"Home spray",
-   desc:"Borrife em lençóis, travesseiros, sofá, almofadas, cortinas e tapetes, e deixe a casa toda perfumada. Aromas em breve.",
-   ilustr:"spray", breve:true, aromas:[], preco:null},
+   desc:"Base glicerinada, em formato com bolinhas que massageiam a pele durante o banho.",
+   aromas:ESS_SABONETE, preco:12.00, foto:["img/sabonete-massageador.jpg","50% 62%"]},
+  {id:"vela40", cat:"Velas", linha:"Vela aromática · 40 g", nome:"Vela aromática", tam:"40 g",
+   desc:"Cera vegetal de coco em pote de vidro com tampa dourada.",
+   aromas:ESS_VELA, preco:14.99,
+   fotos:{"Gengibre e Pimenta":"img/vela-gengibre-pimenta.jpg", "Frutas Vermelhas":"img/vela-frutas-vermelhas.jpg",
+          "Mirra com Pimenta":["img/vela-mirra-pimenta.jpg","50% 72%"], "Chá Branco":["img/vela-cha-branco.jpg","50% 75%"]}},
+  {id:"mini", cat:"Velas", linha:"Mini vela · 20 g", nome:"Mini vela", tam:"20 g",
+   desc:"Pequena, com tampa, prática para levar e ótima como lembrancinha.",
+   aromas:ESS_VELA, preco:8.99,
+   fotos:{"Capim-Limão":"img/vela-lata-capim-limao.jpg"}},
+  {id:"difusor", cat:"Linha Casa", linha:"Difusor de ambiente · 150 ml", nome:"Difusor de varetas", tam:"150 ml",
+   desc:"Frasco de vidro âmbar com varetas que perfumam o ambiente por semanas, sem chama.",
+   novo:true, inteira:true, aromas:ESS_CASA, preco:34.50,
+   fotos:{"Lavanda":"img/casa/difusor-lavanda.jpg", "Bamboo":"img/casa/difusor-bamboo.jpg", "Brasileira":"img/casa/difusor-brasileira.jpg",
+          "Graciosa":"img/casa/difusor-graciosa.jpg", "Vanilla Sugar":"img/casa/difusor-vanilla-sugar.jpg",
+          "Limão Siciliano":"img/casa/difusor-limao-siciliano.jpg", "Capim-Limão":"img/casa/difusor-capim-limao.jpg"}},
+  {id:"spray", cat:"Linha Casa", linha:"Home spray · 200 ml", nome:"Home spray", tam:"200 ml",
+   desc:"Borrife em lençóis, travesseiros, sofá, almofadas, cortinas e tapetes, e deixe a casa toda perfumada.",
+   novo:true, inteira:true, aromas:ESS_CASA, preco:29.99,
+   fotos:{"Lavanda":"img/casa/spray-lavanda.jpg", "Bamboo":"img/casa/spray-bamboo.jpg", "Brasileira":"img/casa/spray-brasileira.jpg",
+          "Graciosa":"img/casa/spray-graciosa.jpg", "Vanilla Sugar":"img/casa/spray-vanilla-sugar.jpg",
+          "Limão Siciliano":"img/casa/spray-limao-siciliano.jpg", "Capim-Limão":"img/casa/spray-capim-limao.jpg"}},
+  {id:"kit-casa", cat:"Linha Casa", linha:"Kit Linha Casa · home spray + difusor", nome:"Kit Linha Casa",
+   desc:"Home spray 200 ml + difusor de varetas 150 ml, os dois na mesma essência. Sai R$ 7,49 mais barato do que comprar separado. Quer essências diferentes? Escreva na observação.",
+   novo:true, inteira:true, aromas:ESS_CASA, preco:57.00,
+   fotos:{"Lavanda":"img/casa/par-lavanda.jpg", "Bamboo":"img/casa/par-bamboo.jpg", "Brasileira":"img/casa/par-brasileira.jpg",
+          "Graciosa":"img/casa/par-graciosa.jpg", "Vanilla Sugar":"img/casa/par-vanilla-sugar-2.jpg",
+          "Limão Siciliano":"img/casa/par-limao-siciliano.jpg", "Capim-Limão":"img/casa/par-capim-limao.jpg"}},
   {id:"kit-sabonetes", cat:"Kits presente", linha:"Kit presente", nome:"Kit Sabonetes",
    desc:"Você escolhe os sabonetes (artesanal ou massageador) e as essências, entre 12 opções. Vai num saquinho de organza com laço.",
-   foto:"img/kit-sabonetes.jpg", pos:"50% 55%", aromas:[], abreKit:"sabonetes", preco:null},
+   foto:["img/kit-sabonetes.jpg","50% 55%"], aromas:[], abreKit:"sabonetes", preco:null},
   {id:"kit-lembrancinha", cat:"Kits presente", linha:"Kit lembrancinha · 6 unidades", nome:"Kit Lembrancinha",
    desc:"6 mini sabonetes em formato de conchas e estrelas, num saquinho de organza. Ótimo para festas e lembrancinhas.",
-   foto:"img/kit-lembrancinha-mini-sabonetes.jpg", pos:"50% 70%", aromas:ESS_SABONETE, preco:12.00},
+   foto:["img/kit-lembrancinha-mini-sabonetes.jpg","50% 70%"], aromas:ESS_SABONETE, preco:12.00},
   {id:"kit", cat:"Kits presente", linha:"Kit presente", nome:"Monte seu kit",
-   desc:"Escolha as velas, os sabonetes e as essências que quiser. Pode ir em embalagem para presente.",
-   ilustr:"kit", novo:true, abreKit:true, aromas:[], preco:null},
+   desc:"Escolha as velas, os sabonetes, o difusor, o home spray e as essências que quiser. Pode ir em embalagem para presente.",
+   ilustr:"kit", abreKit:true, aromas:[], preco:null},
 ];
 
 /* ===== MONTE SEU KIT =====
@@ -692,9 +779,9 @@ const KIT = [
    dica:"Escolha uma ou mais velas e a essência de cada uma.",
    opcoes:[
      {id:"vela40", nome:"Vela no pote de vidro · 40 g", sub:"Cera vegetal de coco, pote de vidro com tampa dourada.",
-      foto:"img/vela-frutas-vermelhas.jpg", aromas:["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","Chá Branco","Capim-Limão"], preco:14.99},
+      foto:"img/vela-frutas-vermelhas.jpg", aromas:ESS_VELA, preco:14.99},
      {id:"mini", nome:"Mini vela · 20 g", sub:"Pequena e prática, ótima para lembrancinha.",
-      foto:"img/vela-lata-capim-limao.jpg", aromas:["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","Chá Branco","Capim-Limão"], preco:8.99},
+      foto:"img/vela-lata-capim-limao.jpg", aromas:ESS_VELA, preco:8.99},
    ]},
   {id:"sabonetes", titulo:"Sabonetes", plural:"sabonetes", semTexto:"Não quero sabonete",
    dica:"Escolha um ou mais sabonetes e a essência de cada um.",
@@ -702,11 +789,13 @@ const KIT = [
      {id:"sabonete", nome:"Sabonete artesanal", sub:"Glicerinado, com sementes esfoliantes.",
       foto:"img/sabonete-morango.jpg", aromas:ESS_SABONETE, preco:9.99},
    ]},
-  {id:"difusor", titulo:"Difusor", plural:"difusores", semTexto:"Não quero difusor",
-   dica:"Perfuma o ambiente por semanas, sem chama.",
+  {id:"difusor", titulo:"Linha Casa", plural:"itens da Linha Casa", semTexto:"Não quero difusor nem home spray",
+   dica:"Perfume a casa: difusor de varetas e home spray, cada um com a sua essência.",
    opcoes:[
-     {id:"difusor", nome:"Difusor de varetas", sub:"", ilustr:"difusor",
-      aromas:[], preco:null},   // <- coloque aqui os aromas do difusor quando estiverem definidos
+     {id:"difusor", nome:"Difusor de varetas · 150 ml", sub:"Perfuma o ambiente por semanas, sem chama.",
+      foto:"img/casa/difusor-lavanda.jpg", aromas:ESS_CASA, preco:34.50},
+     {id:"spray", nome:"Home spray · 200 ml", sub:"Para lençóis, sofá, cortinas e tapetes.",
+      foto:"img/casa/spray-lavanda.jpg", aromas:ESS_CASA, preco:29.99},
    ]},
 ];
 const KIT_MINIMO = 2;              // quantidade mínima de itens no kit
@@ -725,7 +814,7 @@ const KIT_SAB = [
 ];
 const MODOS = {
   kit:       {titulo:"Monte seu kit", grupos:KIT, minimo:KIT_MINIMO, desconto:0, embalagem:true, salvo:"sarom-kit",
-              intro:"Escolha quantas velas, sabonetes e difusores quiser, cada um com a sua essência. No fim, o kit vai pronto para o nosso WhatsApp."},
+              intro:"Escolha quantas velas, sabonetes, difusores e home sprays quiser, cada um com a sua essência. No fim, o kit vai pronto para o nosso WhatsApp."},
   sabonetes: {titulo:"Kit Sabonetes", grupos:KIT_SAB, minimo:2, desconto:0, embalagem:false, salvo:"sarom-kit-sab",
               intro:"Monte o seu Kit Sabonetes: escolha os sabonetes e os aromas. O valor do kit é a soma dos sabonetes escolhidos."},
 };
@@ -786,32 +875,100 @@ function escolherFiltro(c){
   if(typeof barraKit==="function") barraKit();
 }
 
-const visiveis = p => p.aromas.length<=4 ? p.aromas : ESS_DESTAQUE.filter(a=>p.aromas.includes(a)).concat(p.aromas.filter(a=>!ESS_DESTAQUE.includes(a))).slice(0,4);
+/* ===== Fotos do produto: carrossel que passa sozinho em loop =====
+   Cada essência tem um slide (foto real ou quadro "foto em breve").
+   O loop passa só pelas fotos reais; quando o cliente escolhe uma essência, ele para nela. */
+const fotoDe = (p, a) => {
+  const f = p.fotos ? p.fotos[a] : p.foto;
+  if(!f) return null;
+  return Array.isArray(f) ? {src:f[0], pos:f[1]} : {src:f, pos:p.pos};
+};
+const primeiraComFoto = p => p.aromas.find(a=>fotoDe(p,a)) || p.aromas[0] || "";
+const temCarrossel = p => !!p.fotos && p.aromas.length > 1;
+function slideHtml(p, a, lazy){
+  const f = fotoDe(p, a);
+  if(!f) return p.ilustr ? `<div class="slide">${ILUSTR[p.ilustr]}</div>`
+    : `<div class="slide sem-foto" style="--c:${corDe(a)}"><span><i></i><b>${a}</b><small>foto em breve</small></span></div>`;
+  return `<div class="slide${p.inteira?" inteira":""}"${p.inteira?` style="--bg:url('${f.src}')"`:""}><img src="${f.src}" alt="${p.nome}${a?" "+a:""}"${lazy?' loading="lazy"':""}${f.pos?` style="object-position:${f.pos}"`:""}></div>`;
+}
+function fotosHtml(p, sel, lazy){
+  if(!temCarrossel(p)) return p.ilustr && !fotoDe(p, sel) ? ILUSTR[p.ilustr] : slideHtml(p, sel, lazy).replace(/^<div class="slide[^"]*"[^>]*>|<\/div>$/g,"");
+  const comFoto = p.aromas.filter(a=>fotoDe(p,a));
+  return `<div class="carrossel" aria-roledescription="carrossel"><div class="trilho">${p.aromas.map(a=>slideHtml(p,a,lazy)).join("")}</div></div>
+    ${comFoto.length>1?`<div class="pontos">${comFoto.map(a=>`<button type="button" data-ponto="${a}" aria-label="Ver ${a}"></button>`).join("")}</div>`:""}`;
+}
+const carrosseis = [];
+const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function ligarCarrossel(caixa, p, aoMudar){
+  const trilho = caixa.querySelector(".trilho");
+  if(!trilho) return {ir(){}};
+  const comFoto = p.aromas.filter(a=>fotoDe(p,a));
+  const c = {caixa, parado:semMovimento, visivel:false, atual:"",
+    ir(a, manual){
+      if(manual) c.parado = true;
+      c.atual = a;
+      trilho.style.transform = `translateX(${-100*p.aromas.indexOf(a)}%)`;
+      caixa.querySelectorAll("[data-ponto]").forEach(b=>b.setAttribute("aria-current", b.dataset.ponto===a));
+    },
+    passo(d, manual){
+      if(!comFoto.length) return;
+      const i = comFoto.indexOf(c.atual);
+      const prox = comFoto[(i<0 ? 0 : i + d + comFoto.length) % comFoto.length];
+      c.ir(prox, manual); aoMudar(prox);
+    }};
+  caixa.querySelectorAll("[data-ponto]").forEach(b=>b.onclick=e=>{ e.preventDefault(); c.ir(b.dataset.ponto, true); aoMudar(b.dataset.ponto); });
+  let x0 = null;
+  caixa.addEventListener("touchstart", e=>{ x0 = e.touches[0].clientX; }, {passive:true});
+  caixa.addEventListener("touchend", e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if(Math.abs(dx) > 40) c.passo(dx < 0 ? 1 : -1, true); }, {passive:true});
+  if("IntersectionObserver" in window) new IntersectionObserver(es=>es.forEach(en=>c.visivel=en.isIntersecting),{threshold:.5}).observe(caixa);
+  else c.visivel = true;
+  carrosseis.push(c);
+  return c;
+}
+setInterval(()=>{
+  if(document.hidden) return;
+  for(let i=carrosseis.length-1;i>=0;i--){
+    const c = carrosseis[i];
+    if(!c.caixa.isConnected){ carrosseis.splice(i,1); continue; }
+    if(!c.parado && c.visivel) c.passo(1, false);
+  }
+}, 3200);
+
 function adicionar(p, a, qtd, obs){
   obs = (obs||"").trim();
   const it = lista.find(x=>x.id===p.id && x.aroma===a && (x.obs||"")===obs);
-  const g = p.linha.match(/\d+ g/); const nome = p.nome + (g ? " · " + g[0] : "");
+  const g = p.tam || (p.linha.match(/\d+ g/)||[])[0]; const nome = p.nome + (g && !p.nome.includes(g) ? " · " + g : "");
   it ? it.qtd += qtd : lista.push({id:p.id,nome,aroma:a,qtd,obs});
-  salvar(); atualizarLista(); aviso(`${nome} adicionado`);
+  salvar(); atualizarLista(); aviso(`${nome}${a&&!nome.includes(a)?` (${a})`:""} adicionado`);
+}
+
+const CHIPS_ATE = 0;   // até N essências: botões; mais que isso: lista de escolha (0 = sempre lista, padrão em todos os cards)
+function seletorHtml(p, sel){
+  if(p.aromas.length<=1) return "";
+  if(p.aromas.length<=CHIPS_ATE)
+    return `<span class="rotulo">Escolha a essência</span><div class="aromas">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}">${a}</button>`).join("")}</div>`;
+  return `<label class="rotulo" for="ess-${p.id}">Escolha a essência <small>(${p.aromas.length} opções)</small></label>
+    <div class="ess-escolha"><i style="background:${corDe(sel)}"></i><select id="ess-${p.id}" data-sel>${p.aromas.map(a=>`<option${a===sel?" selected":""}>${a}</option>`).join("")}</select></div>`;
 }
 
 function desenharProdutos(){
   const itens = PRODUTOS.filter(p=>filtro==="Todos"||p.cat===filtro);
-  $("#grade").innerHTML = itens.map(p=>`
+  $("#grade").innerHTML = itens.map(p=>{ const sel = primeiraComFoto(p); return `
     <article class="card" data-id="${p.id}">
       <div class="foto">
-        ${p.ilustr ? ILUSTR[p.ilustr] : `<img src="${p.foto}" alt="${p.nome}" loading="lazy"${p.pos?` style="object-position:${p.pos}"`:""}>`}
-        ${p.breve ? `<span class="etiqueta breve">Em breve</span>` : p.novo ? `<span class="etiqueta novo">Novo</span>` : `<span class="etiqueta">Foto real</span>`}
+        ${fotosHtml(p, sel, true)}
+        ${p.breve ? `<span class="etiqueta breve">Em breve</span>` : p.novo ? `<span class="etiqueta novo">Novo</span>` : p.ilustr && !fotoDe(p,sel) ? "" : `<span class="etiqueta">Foto real</span>`}
       </div>
       <div class="info">
         <span class="linha">${p.linha}</span>
-        <h3>${p.nome}</h3>
+        <h3>${p.abreKit ? p.nome : `<a href="#produto/${p.id}">${p.nome}</a>`}</h3>
         <p class="desc">${p.desc}</p>
-        ${p.ilustr ? `<span class="aviso-ilustr">Imagem ilustrativa</span>` : ""}
+        ${p.ilustr && !p.aromas.length ? `<span class="aviso-ilustr">Imagem ilustrativa</span>` : ""}
         <div class="base">
-        ${p.aromas.length ? `<span class="rotulo">${p.aromas.length>1?"Escolha o aroma":"Aroma"}</span>
-        <div class="aromas">${visiveis(p).map((a,i)=>`<button aria-pressed="${i===0}" data-a="${a}">${a}</button>`).join("")}${p.aromas.length>4?`<a class="mais" href="#produto/${p.id}">+ ${p.aromas.length-4} opções</a>`:""}</div>` : ""}
-        <span class="preco">${p.preco ? reais(p.preco) : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor"}</span>
+        ${seletorHtml(p, sel)}
+        <div class="preco-linha"><span class="ess-atual">${p.aromas.length ? `<i style="background:${corDe(sel)}"></i><span data-atual>${sel}</span>` : ""}</span>
+          <span class="preco">${p.preco ? reais(p.preco) : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor"}</span></div>
         <div class="acoes">
           ${p.abreKit ? `<button class="botao" data-abrir-kit="${p.abreKit===true?"kit":p.abreKit}">Montar meu kit</button>` : p.breve
             ? `<a class="botao claro" target="_blank" rel="noopener" data-avise>Quero ser avisado</a>`
@@ -819,29 +976,43 @@ function desenharProdutos(){
         </div>
         </div>
       </div>
-    </article>`).join("");
+    </article>`; }).join("");
 
   $("#grade").querySelectorAll(".card").forEach(card=>{
     const p = PRODUTOS.find(x=>x.id===card.dataset.id);
-    const aroma = () => { const b = card.querySelector('.aromas [aria-pressed=true]'); return b ? b.dataset.a : ""; };
-    card.querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>{
-      card.querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x===b));
-      if(p.fotos && p.fotos[b.dataset.a]) card.querySelector(".foto img").src = p.fotos[b.dataset.a];
+    let sel = primeiraComFoto(p);
+    const mostrar = a => {
+      sel = a;
+      const at = card.querySelector("[data-atual]"); if(at) at.textContent = a;
+      card.querySelectorAll(".ess-atual i, .ess-escolha i").forEach(i=>i.style.background = corDe(a));
+      card.querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.a===a));
+      const s = card.querySelector("[data-sel]"); if(s) s.value = a;
+      const et = card.querySelector(".etiqueta:not(.novo):not(.breve)"); if(et && p.fotos) et.hidden = !fotoDe(p,a);
+      if(!temCarrossel(p) && p.fotos){ const f = fotoDe(p,a); const img = card.querySelector(".foto img"); if(f && img) img.src = f.src; }
       atualizarAvise();
-    });
+    };
+    const car = ligarCarrossel(card.querySelector(".foto"), p, mostrar);
+    car.ir(sel, false);
+    const escolher = a => { car.ir(a, true); mostrar(a); };
+    card.querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>escolher(b.dataset.a));
+    const s = card.querySelector("[data-sel]"); if(s) s.onchange = () => escolher(s.value);
     const avise = card.querySelector("[data-avise]");
-    const atualizarAvise = () => { if(avise) avise.href = zapLink(`Olá! Quero ser avisado(a) quando o ${p.nome}${p.aromas.length?` (${aroma()})`:""} da SAROM estiver disponível.`); };
+    const atualizarAvise = () => { if(avise) avise.href = zapLink(`Olá! Quero ser avisado(a) quando o ${p.nome}${p.aromas.length?` (${sel})`:""} da SAROM estiver disponível.`); };
     atualizarAvise();
     const add = card.querySelector("[data-add]");
-    if(add) add.onclick = () => {
-      adicionar(p, aroma(), 1, "");
-    };
+    if(add) add.onclick = () => adicionar(p, sel, 1, "");
   });
 }
 
 function desenharEssencias(){
-  $("#essencias-lista").innerHTML = Object.entries(ESSENCIAS).map(([n,e])=>`
-    <div class="ess"><div class="bola" style="background:${e.cor}"></div><h3>${n}</h3><p>${e.notas}</p><small>${e.em.toUpperCase()}</small></div>`).join("");
+  const grupos = [["Sabonetes", "sabonete"], ["Velas", "vela"], ["Linha Casa", "casa"]];
+  $("#essencias-lista").innerHTML = grupos.map(([titulo, em])=>{
+    const itens = Object.entries(ESSENCIAS).filter(([n,e])=>e.em.toLowerCase().includes(em));
+    return !itens.length ? "" : `<details class="ess-grupo"><summary class="recolhe"><span class="recolhe-txt"><b>${titulo}</b> <small>${itens.length} essências</small></span>`
+      + `<span class="bolinhas">${itens.map(([n,e])=>`<i style="background:${e.cor}"></i>`).join("")}</span></summary><div class="ess-grade">`
+      + itens.map(([n,e])=>`<div class="ess"><h4><i class="bola" style="background:${e.cor}"></i>${n}</h4><p>${e.notas}</p></div>`).join("")
+      + `</div></details>`;
+  }).join("");
 }
 
 /* ----- cupom e totais ----- */
@@ -864,10 +1035,12 @@ function calcular(){
   if(c && c.tipo==="porcento") desconto = Math.round(soma*c.valor)/100;
   if(c && c.tipo==="reais") desconto = Math.min(c.valor, soma);
   const produtos = soma - desconto;
-  const fixo = FRETE.valor != null, ret = retirada();
-  const gratis = fixo && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
-  const frete = fixo && !ret && !gratis ? FRETE.valor : 0;
-  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, frete, total: produtos + frete};
+  const fixo = true, ret = retirada();
+  const fora = !ret && !!destino && destino.km > FRETE.maxKm;
+  const gratis = !fora && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
+  const frete = ret || gratis ? 0 : destino && !fora ? valorFrete(destino.km) : null;
+  const pendente = frete === null;
+  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, fora, pendente, frete, total: produtos + (frete||0)};
 }
 
 function mensagem(){
@@ -878,17 +1051,55 @@ function mensagem(){
   if(k.temValor){
     totais = `\n\nProdutos: ${reais(k.soma)}`;
     if(k.cupom) totais += `\nCupom ${k.cupom.codigo}${k.cupom.primeiraCompra?" (primeira compra)":""}: ${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}`;
-    if(k.fixo) totais += `\n${k.ret ? "Retirada (sem frete)" : k.gratis ? "Frete: grátis" : `Frete: ${reais(k.frete)}`}\nTotal: ${reais(k.total)}`;
-    else totais += `\nTotal dos produtos: ${reais(k.produtos)}`;
+    if(k.pendente) totais += `\nTotal dos produtos: ${reais(k.produtos)}`;
+    else totais += `\n${k.ret ? "Retirada (sem frete)" : k.gratis ? "Frete: grátis" : `Frete (${kmTxt(destino.km)}): ${reais(k.frete)}`}\nTotal: ${reais(k.total)}`;
   }
-  const pix = pagarPix && k.temValor ? `\n\nVou pagar pelo Pix do site (${reais(k.total)}) e envio o comprovante aqui.` : "";
-  const fim = !k.fixo ? "Pode me passar o frete para o meu CEP e o prazo?" : k.ret ? "Quero retirar. Pode me passar o local e o horário?" : "Vou mandar o endereço de entrega. Qual o prazo?";
-  return `Olá! Vi o catálogo da SAROM e gostaria de fazer um pedido:\n\n${linhas}${totais}${pix}\n\n${fim}`;
+  const endTxt = !k.ret && destino ? `\n\nEntrega: ${enderecoTxt()}` : "";
+  const pix = pagarPix && k.temValor && !k.pendente ? `\n\nVou pagar pelo Pix do site (${reais(k.total)}) e envio o comprovante aqui.` : "";
+  const fim = k.ret ? "Quero retirar. Pode me passar o local e o horário?" : k.fora ? "Meu endereço fica fora da área de entrega do site. Conseguem entregar? Qual o frete e o prazo?" : !destino && !k.gratis ? "Pode me passar o frete para o meu CEP e o prazo?" : "Qual o prazo de entrega?";
+  return `Olá! Vi o catálogo da SAROM e gostaria de fazer um pedido:\n\n${linhas}${totais}${endTxt}${pix}\n\n${fim}`;
 }
 /* ----- Pix (BR Code estático, padrão do Banco Central) ----- */
 let pagarPix = false;
-const retirada = () => FRETE.valor != null && document.querySelector('input[name=entrega][value=retirada]').checked;
+const retirada = () => document.querySelector('input[name=entrega][value=retirada]').checked;
 document.querySelectorAll('input[name=entrega]').forEach(r=>r.onchange=()=>atualizarLista());
+/* ----- frete por CEP ----- */
+let destino = null; try { destino = JSON.parse(localStorage.getItem("sarom-destino")) || null; } catch(e) {}
+const salvarDestino = () => { try { localStorage.setItem("sarom-destino", JSON.stringify(destino)); } catch(e) {} };
+const kmTxt = km => km.toLocaleString("pt-BR",{maximumFractionDigits:1}) + " km";
+function valorFrete(km){
+  const passo = FRETE.arredonda || 0.01;
+  return Math.max(FRETE.minimo, Math.ceil(Math.round(km*FRETE.porKm*100)/100/passo - 1e-9)*passo);
+}
+const cepFmt = c => c.replace(/\D/g,"").replace(/^(\d{5})(\d)/,"$1-$2");
+function enderecoTxt(){
+  const d = destino; if(!d) return "";
+  const rua = [d.rua, d.numero].filter(Boolean).join(", ");
+  return [rua + (d.compl ? ` (${d.compl})` : ""), d.bairro, d.cidade && `${d.cidade}/${d.uf}`].filter(Boolean).join(" – ") + ` – CEP ${cepFmt(d.cep)}`;
+}
+async function calcularFrete(){
+  const cep = $("#cep-cod").value.replace(/\D/g,"");
+  const st = $("#cep-end");
+  if(cep.length !== 8){ st.className = "cep-end erro"; st.textContent = "Digite um CEP com 8 números."; return; }
+  if(destino && destino.cep === cep) return atualizarLista();
+  st.className = "cep-end"; st.textContent = "Calculando...";
+  $("#cep-calc").disabled = true;
+  try {
+    const r = await fetch("/api/frete?cep=" + cep);
+    const d = await r.json();
+    if(!r.ok || !Number.isFinite(d.km)) throw new Error(d.erro || "Não conseguimos calcular o frete agora.");
+    destino = {cep, rua:d.rua, bairro:d.bairro, cidade:d.cidade, uf:d.uf, km:d.km, numero:"", compl:""};
+    salvarDestino(); atualizarLista();
+    if(destino.km <= FRETE.maxKm) $("#cep-numero").focus();
+  } catch(e) {
+    destino = null; salvarDestino(); atualizarLista();
+    st.className = "cep-end erro"; st.textContent = (e.message && !/fetch|JSON|network/i.test(e.message) ? e.message : "Não conseguimos calcular o frete agora.") + " Se preferir, envie o pedido e combinamos o frete no WhatsApp.";
+  } finally { $("#cep-calc").disabled = false; }
+}
+$("#cep-calc").onclick = calcularFrete;
+$("#cep-cod").oninput = e => { e.target.value = cepFmt(e.target.value).slice(0,9); };
+$("#cep-cod").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); calcularFrete(); } };
+["numero","compl"].forEach(c => $("#cep-"+(c==="numero"?"numero":"compl")).oninput = e => { if(destino){ destino[c] = e.target.value.trim(); salvarDestino(); $("#enviar").href = zapLink(mensagem()); } });
 const semAcento = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
 const campo = (id, v) => id + String(v.length).padStart(2,"0") + v;
 function crc16(t){ let c = 0xFFFF;
@@ -930,13 +1141,24 @@ function atualizarLista(){
   });
   $("#enviar").href = zapLink(mensagem());
   const k = calcular();
-  $("#entrega").hidden = !(k.fixo && lista.length);
-  $("#entrega-txt").textContent = k.fixo ? `Entrega em ${FRETE.onde} (frete ${reais(FRETE.valor)}${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}`:""})` : "";
+  $("#entrega").hidden = !lista.length;
+  $("#entrega-txt").textContent = `Entrega em ${FRETE.onde} (frete pela distância${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}`:""})`;
+  $("#cep").hidden = k.ret;
+  if(destino && document.activeElement !== $("#cep-cod")) $("#cep-cod").value = cepFmt(destino.cep);
+  if(destino){
+    const st = $("#cep-end");
+    st.className = "cep-end" + (k.fora ? " erro" : "");
+    st.innerHTML = `${[destino.rua, destino.bairro, destino.cidade && `${destino.cidade}/${destino.uf}`].filter(Boolean).map(t=>t.replace(/</g,"&lt;")).join(" – ")}<br>`
+      + (k.fora ? `Fica a ${kmTxt(destino.km)}, fora da nossa área de entrega (até ${FRETE.maxKm} km). Envie o pedido no WhatsApp que a gente vê como entregar, ou escolha retirar.`
+        : `<b>${kmTxt(destino.km)} · frete ${k.gratis ? "grátis" : reais(valorFrete(destino.km))}</b>`);
+    $("#cep-numero").value = destino.numero || ""; $("#cep-compl").value = destino.compl || "";
+  }
+  $("#cep-num").hidden = !destino || k.fora;
   const msg = $("#cupom-msg");
   if(document.activeElement !== $("#cupom-cod")) $("#cupom-cod").value = cupomAtual;
   msg.className = "cupom-msg" + (k.cupom ? " ok" : k.erroCupom ? " erro" : "");
   msg.textContent = !lista.length ? "" : k.cupom ? `Cupom ${k.cupom.codigo} aplicado: ${k.cupom.texto}.${k.cupom.primeiraCompra?" Válido só na primeira compra.":""}` : (k.erroCupom || "");
-  const mostraBarra = k.temValor && k.fixo && !k.ret && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
+  const mostraBarra = k.temValor && !k.ret && !k.fora && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
   $("#progresso").hidden = !mostraBarra;
   if(mostraBarra){
     const falta = Math.max(0, Math.round((FRETE.gratisAcima - k.produtos)*100)/100);
@@ -946,13 +1168,12 @@ function atualizarLista(){
   }
   $("#resumo").innerHTML = !k.temValor ? "" : `<div><span>Produtos</span><span>${reais(k.soma)}</span></div>`
     + (k.cupom ? `<div class="desc"><span>Cupom ${k.cupom.codigo}</span><span>${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}</span></div>` : "")
-    + (k.fixo ? `<div><span>Frete</span><span>${k.ret ? "retirada" : k.gratis ? "grátis" : reais(k.frete)}</span></div>` : "");
-  $("#lista-total").textContent = !k.temValor ? "" : k.fixo ? `Total: ${reais(k.total)}` : `Total: ${reais(k.produtos)} + frete conforme o CEP`;
-  if(!k.temValor) pagarPix = false;
-  $("#pix-abrir").hidden = !k.temValor || pagarPix;
+    + `<div><span>Frete</span><span>${k.ret ? "retirada" : k.gratis ? "grátis" : k.fora ? "a combinar" : k.pendente ? "digite o CEP" : reais(k.frete)}</span></div>`;
+  $("#lista-total").textContent = !k.temValor ? "" : !k.pendente ? `Total: ${reais(k.total)}` : `Total: ${reais(k.produtos)} + frete`;
+  if(!k.temValor || k.pendente) pagarPix = false;
+  $("#pix-abrir").hidden = !k.temValor || k.pendente || pagarPix;
   $("#pix").hidden = !(k.temValor && pagarPix);
-  $("#pix-explica").textContent = !k.fixo ? "Valor dos produtos. O frete é combinado no WhatsApp e pago à parte. Depois de pagar, envie o pedido e o comprovante no WhatsApp."
-    : (k.ret ? "Produtos, com retirada sem frete." : k.frete ? "Produtos + frete." : "Produtos, com frete grátis.") + (k.cupom ? " Desconto do cupom já aplicado." : "") + " Depois de pagar, envie o pedido e o comprovante no WhatsApp.";
+  $("#pix-explica").textContent = (k.ret ? "Produtos, com retirada sem frete." : k.frete ? "Produtos + frete." : "Produtos, com frete grátis.") + (k.cupom ? " Desconto do cupom já aplicado." : "") + " Depois de pagar, envie o pedido e o comprovante no WhatsApp.";
   if(k.temValor && pagarPix) desenharPix(k.total);
 }
 /* ----- Monte seu kit ----- */
@@ -1082,17 +1303,17 @@ function paginaProduto(id){
   const p = PRODUTOS.find(x=>x.id===id);
   const pg = $("#pagina-produto");
   if(!p){ pg.hidden = true; document.body.style.overflow = ""; return; }
-  let qtd = 1, sel = visiveis(p)[0] || "";
+  let qtd = 1, sel = primeiraComFoto(p);
   const notas = a => ESSENCIAS[a] ? ESSENCIAS[a].notas : "";
   $("#pg").innerHTML = `
-    <div class="foto">${p.ilustr ? ILUSTR[p.ilustr] : `<img src="${p.foto}" alt="${p.nome}"${p.pos?` style="object-position:${p.pos}"`:""}>`}</div>
+    <div class="foto">${fotosHtml(p, sel, false)}</div>
     <div>
       <span class="linha">${p.linha}</span>
       <h2>${p.nome}</h2>
       <p class="desc">${p.desc}</p>
       <p class="preco">${p.preco ? reais(p.preco) : "Consulte o valor"}</p>
-      <span class="rotulo">Escolha a essência (${p.aromas.length} opções)</span>
-      <div class="aromas">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}">${a}</button>`).join("")}</div>
+      ${p.aromas.length>1?`<span class="rotulo">Escolha a essência (${p.aromas.length} opções)</span>`:""}
+      <div class="aromas${p.aromas.length>4?" muitos":""}">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>
       <p class="nota" id="pg-nota">${notas(sel)}</p>
       <label class="rotulo" for="pg-obs">Observações (opcional)</label>
       <textarea id="pg-obs" maxlength="250" placeholder="Ex.: é para presente, recado para o cartão, data que precisa receber..."></textarea>
@@ -1101,11 +1322,14 @@ function paginaProduto(id){
         <button class="botao" type="button" id="pg-add">Adicionar à lista</button>
       </div>
     </div>`;
-  $("#pg").querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>{
-    sel = b.dataset.a;
-    $("#pg").querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x===b));
-    $("#pg-nota").textContent = notas(sel);
-  });
+  const mostrar = a => {
+    sel = a;
+    $("#pg").querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.a===a));
+    $("#pg-nota").textContent = notas(a);
+  };
+  const car = ligarCarrossel($("#pg .foto"), p, mostrar);
+  car.ir(sel, false);
+  $("#pg").querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>{ car.ir(b.dataset.a, true); mostrar(b.dataset.a); });
   $("#pg").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ qtd = Math.max(1, qtd + +b.dataset.q); $("#pg-qtd").textContent = qtd; });
   $("#pg-add").onclick = () => { adicionar(p, sel, qtd, $("#pg-obs").value); $("#pg-obs").value = ""; qtd = 1; $("#pg-qtd").textContent = 1; };
   pg.hidden = false; pg.scrollTop = 0; document.body.style.overflow = "hidden";
@@ -1119,6 +1343,9 @@ const abrirPeloLink = () => {
   if(location.hash==="#monte-seu-kit") setTimeout(()=>{ abrirKit("kit"); $("#produtos").scrollIntoView(); }, 0);
 };
 abrirPeloLink(); window.addEventListener("hashchange", abrirPeloLink);
+const abrirComoComprar = () => { if(location.hash==="#como-comprar") $("#comprar-detalhes").open = true; };
+abrirComoComprar(); window.addEventListener("hashchange", abrirComoComprar);
+document.addEventListener("click", e => { if(e.target.closest('a[href="#como-comprar"]')) $("#comprar-detalhes").open = true; });
 
 let t; function aviso(txt){ const el=$("#toast"); el.textContent=txt; el.classList.add("on"); clearTimeout(t); t=setTimeout(()=>el.classList.remove("on"),1800); }
 
@@ -1160,7 +1387,7 @@ function desenharMural(){
     const d = Object.fromEntries(new FormData(fm));
     if(!muralAtivo()) return aviso("Prévia: comentários ainda não estão ligados");
     const r = await api("/rest/v1/comentarios",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({post_id:fm.dataset.post,nome:d.nome,texto:d.texto})});
-    fm.reset(); aviso(r.ok ? "Comentário enviado! Ele aparece depois da revisão." : "Não deu para enviar agora. Tente de novo.");
+    fm.reset(); aviso(r.ok ? "Comentário enviado! Obrigado." : "Não deu para enviar agora. Tente de novo.");
   });
 }
 async function carregarMural(){
@@ -1186,7 +1413,7 @@ $("#mural-midia").onchange = e => {
 $("#mural-form").onsubmit = async e => {
   e.preventDefault();
   const fm = e.target, d = new FormData(fm), st = $("#mural-status");
-  if(!muralAtivo()){ st.textContent = "Prévia: o envio ainda não está ligado. Depois de aprovado, os posts vão para revisão e aparecem aqui."; return; }
+  if(!muralAtivo()){ st.textContent = "Prévia: o envio ainda não está ligado."; return; }
   $("#mural-enviar").disabled = true; st.textContent = "Enviando...";
   try{
     const midias = [];
@@ -1201,7 +1428,7 @@ $("#mural-form").onsubmit = async e => {
       body:JSON.stringify({nome:d.get("nome"),produto:d.get("produto"),texto:d.get("texto"),midias})});
     if(!r.ok) throw new Error("post");
     fm.reset(); $("#mural-prev").innerHTML="";
-    st.textContent = "Obrigado! Seu depoimento foi enviado e aparece no site depois da revisão.";
+    st.textContent = "Obrigado! Seu depoimento foi enviado.";
   }catch(err){ st.textContent = "Não deu para enviar agora. Tente de novo em alguns minutos."; }
   $("#mural-enviar").disabled = false;
 };
