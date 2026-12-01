@@ -142,6 +142,21 @@
   }
 
   /* como comprar */
+  /* linhas recolhidas (essências e como comprar): abre ao tocar */
+  .essencias{gap:10px}
+  .recolhe{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;background:var(--branco);border:1px solid var(--linha);border-radius:14px;padding:14px 46px 14px 18px;position:relative}
+  .recolhe::-webkit-details-marker{display:none}
+  .recolhe:after{content:"+";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--dourado);line-height:1}
+  details[open]>.recolhe:after{content:"−"}
+  details[open]>.recolhe{margin-bottom:12px}
+  .recolhe-txt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+  .recolhe-txt b{font:600 22px "Cormorant Garamond",serif;color:var(--marrom)}
+  .recolhe-txt small{font:13px Jost,sans-serif;color:var(--salvia);letter-spacing:.04em;text-transform:uppercase}
+  .bolinhas{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:40%}
+  .bolinhas i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.08)}
+  .comprar-recolhe{max-width:760px;margin:0 auto}
+  .comprar-recolhe[open]{max-width:none}
+  .comprar-recolhe[open]>.recolhe{max-width:760px;margin:0 auto 18px}
   .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:p}
   .passo{background:var(--creme2);border-radius:16px;padding:22px}
   .passo:before{counter-increment:p;content:counter(p);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--marrom2);color:#FFF4CC;border:1px solid var(--ouro);font-family:"Cormorant Garamond",serif;font-size:20px;margin-bottom:10px}
@@ -462,6 +477,7 @@
   <section id="como-comprar">
     <div class="wrap">
       <div class="titulo"><h2>Como comprar</h2><div class="enfeite"></div></div>
+      <details class="comprar-recolhe" id="comprar-detalhes"><summary class="recolhe"><span class="recolhe-txt"><b>Ver como comprar</b> <small>pedido, frete, retirada e pagamento</small></span></summary>
       <div class="passos">
         <div class="passo"><h3>Escolha</h3><p>Veja os produtos, escolha o aroma e toque em “Adicionar”. Pode montar uma lista com vários itens.</p></div>
         <div class="passo"><h3>Envie pelo WhatsApp</h3><p>Sua lista vai pronta, com os valores, para o nosso WhatsApp. Lá confirmamos o endereço e o prazo.</p></div>
@@ -469,10 +485,11 @@
       </div>
       <div class="infos">
         <div class="info-box"><div class="ic">📍</div><h4>Onde entregamos</h4><p>São Paulo capital e região.</p></div>
-        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 64,99.</p></div>
+        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 74,99.</p></div>
         <div class="info-box"><div class="ic">🤝</div><h4>Retirada</h4><p>Também dá para retirar, sem frete. Combinamos o local e o horário.</p></div>
         <div class="info-box"><div class="ic">💳</div><h4>Pagamento</h4><p>Pix ou cartão.</p></div>
       </div>
+      </details>
       <p style="text-align:center;margin-top:28px"><a class="botao zap" id="zap-geral" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a></p>
     </div>
   </section>
@@ -511,7 +528,7 @@
             <li>Uso externo. Guarde em local fresco e sem sol direto.</li>
           </ul></details>
         <details><summary>Vocês entregam onde? Quanto custa o frete?</summary>
-          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 64,99. Se preferir, pode retirar sem frete.</p></details>
+          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 74,99. Se preferir, pode retirar sem frete.</p></details>
         <details><summary>Quais as formas de pagamento?</summary>
           <p>Pix ou cartão. Combinamos tudo pelo WhatsApp.</p></details>
         <details><summary>Qual o prazo?</summary>
@@ -646,7 +663,7 @@ const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cida
    maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
    arredonda: arredonda o frete para cima, de 0,50 em 0,50.
    gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
-const FRETE = { porKm: 1.70, minimo: 6.00, maxKm: 20, arredonda: 0.50, gratisAcima: 64.99, onde: "São Paulo e região" };
+const FRETE = { porKm: 1.70, minimo: 6.00, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -991,9 +1008,10 @@ function desenharEssencias(){
   const grupos = [["Sabonetes", "sabonete"], ["Velas", "vela"], ["Linha Casa", "casa"]];
   $("#essencias-lista").innerHTML = grupos.map(([titulo, em])=>{
     const itens = Object.entries(ESSENCIAS).filter(([n,e])=>e.em.toLowerCase().includes(em));
-    return !itens.length ? "" : `<div class="ess-grupo"><h3 class="ess-titulo">${titulo} <small>${itens.length} essências</small></h3><div class="ess-grade">`
+    return !itens.length ? "" : `<details class="ess-grupo"><summary class="recolhe"><span class="recolhe-txt"><b>${titulo}</b> <small>${itens.length} essências</small></span>`
+      + `<span class="bolinhas">${itens.map(([n,e])=>`<i style="background:${e.cor}"></i>`).join("")}</span></summary><div class="ess-grade">`
       + itens.map(([n,e])=>`<div class="ess"><h4><i class="bola" style="background:${e.cor}"></i>${n}</h4><p>${e.notas}</p></div>`).join("")
-      + `</div></div>`;
+      + `</div></details>`;
   }).join("");
 }
 
@@ -1325,6 +1343,9 @@ const abrirPeloLink = () => {
   if(location.hash==="#monte-seu-kit") setTimeout(()=>{ abrirKit("kit"); $("#produtos").scrollIntoView(); }, 0);
 };
 abrirPeloLink(); window.addEventListener("hashchange", abrirPeloLink);
+const abrirComoComprar = () => { if(location.hash==="#como-comprar") $("#comprar-detalhes").open = true; };
+abrirComoComprar(); window.addEventListener("hashchange", abrirComoComprar);
+document.addEventListener("click", e => { if(e.target.closest('a[href="#como-comprar"]')) $("#comprar-detalhes").open = true; });
 
 let t; function aviso(txt){ const el=$("#toast"); el.textContent=txt; el.classList.add("on"); clearTimeout(t); t=setTimeout(()=>el.classList.remove("on"),1800); }
 
