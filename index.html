@@ -45,11 +45,11 @@
   .hero h1 img{width:100%;max-width:440px}
   .hero h1{font-size:clamp(38px,6vw,60px)}
   .hero p{color:#6F5A3C;font-size:18px;max-width:30em;margin:18px 0 28px}
-  .hero .fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .hero .fotos img{border-radius:14px;border:1px solid #E0C98A;aspect-ratio:4/5;object-fit:cover;object-position:50% 80%;width:100%}
-  .hero .fotos img:first-child{margin-top:36px}
-  .hero .fotos .zoom{border-radius:14px;border:1px solid #E0C98A;overflow:hidden;aspect-ratio:4/5}
-  .hero .fotos .zoom img{border:0;border-radius:0;height:100%;transform:scale(1.55);transform-origin:50% 64%}
+  .hero .fotos{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:stretch}
+  .hero .fotos .casal{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 45%;border-radius:14px;border:1px solid #E0C98A;display:block}
+  .hero .fotos .par{display:flex;flex-direction:column;gap:12px}
+  .hero .fotos .quadro{position:relative;flex:1 1 0;min-height:0;border-radius:14px;border:1px solid #E0C98A;overflow:hidden;background:#F3E4B8}
+  .hero .fotos .quadro img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .botao{display:inline-flex;align-items:center;gap:8px;background:var(--marrom);color:#fff;border:0;border-radius:999px;padding:13px 24px;font:500 15px Jost,sans-serif;text-decoration:none;cursor:pointer}
   .botao:hover{background:var(--marrom2)}
   .botao.claro{background:transparent;color:var(--marrom);border:1px solid var(--marrom)}
@@ -421,8 +421,11 @@
       <a class="botao claro-ouro" href="#como-comprar" style="margin-left:8px">Como comprar</a>
     </div>
     <div class="fotos">
-      <img src="img/sabonete-morango.jpg" alt="Sabonete artesanal SAROM de morango">
-      <div class="zoom"><img src="img/vela-frutas-vermelhas.jpg" alt="Vela aromática SAROM de frutas vermelhas"></div>
+      <img class="casal" src="img/sobre-casal.jpg" alt="Quem faz a SAROM, segurando sabonetes e velas da marca">
+      <div class="par">
+        <div class="quadro"><img src="img/sabonete-morango.jpg" alt="Sabonete artesanal SAROM de morango" style="object-position:40% 75%"></div>
+        <div class="quadro"><img src="img/vela-frutas-vermelhas.jpg" alt="Vela aromática SAROM de frutas vermelhas em pote de vidro" style="object-position:50% 58%"></div>
+      </div>
     </div>
   </div></div>
 
@@ -659,11 +662,11 @@ const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cida
 /* ===== FRETE POR DISTÂNCIA =====
    O cliente digita o CEP, o site acha o endereço e a distância de carro a partir do nosso CEP de saída
    (o CEP de saída fica em netlify/functions/frete.mjs ou na variável ORIGEM_CEP do Netlify).
-   porKm: valor cobrado por km rodado. minimo: frete mínimo (entregas bem perto).
+   porKm: valor cobrado por km rodado. minimo: frete mínimo. minimoAteKm: até essa distância cobra só o mínimo; acima dela, mínimo + porKm por km excedente.
    maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
    arredonda: arredonda o frete para cima, de 0,50 em 0,50.
    gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
-const FRETE = { porKm: 1.70, minimo: 6.00, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
+const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -1070,7 +1073,10 @@ const salvarDestino = () => { try { localStorage.setItem("sarom-destino", JSON.s
 const kmTxt = km => km.toLocaleString("pt-BR",{maximumFractionDigits:1}) + " km";
 function valorFrete(km){
   const passo = FRETE.arredonda || 0.01;
-  return Math.max(FRETE.minimo, Math.ceil(Math.round(km*FRETE.porKm*100)/100/passo - 1e-9)*passo);
+  const base = FRETE.minimoAteKm || 0;
+  if(km <= base) return FRETE.minimo;
+  const valor = (base ? FRETE.minimo : 0) + (km - base)*FRETE.porKm;
+  return Math.max(FRETE.minimo, Math.ceil(Math.round(valor*100)/100/passo - 1e-9)*passo);
 }
 const cepFmt = c => c.replace(/\D/g,"").replace(/^(\d{5})(\d)/,"$1-$2");
 function enderecoTxt(){
