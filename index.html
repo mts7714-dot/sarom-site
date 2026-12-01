@@ -662,11 +662,11 @@ const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cida
 /* ===== FRETE POR DISTÂNCIA =====
    O cliente digita o CEP, o site acha o endereço e a distância de carro a partir do nosso CEP de saída
    (o CEP de saída fica em netlify/functions/frete.mjs ou na variável ORIGEM_CEP do Netlify).
-   porKm: valor cobrado por km rodado. minimo: frete mínimo (entregas bem perto).
+   porKm: valor cobrado por km rodado. minimo: frete mínimo. minimoAteKm: até essa distância cobra só o mínimo.
    maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
    arredonda: arredonda o frete para cima, de 0,50 em 0,50.
    gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
-const FRETE = { porKm: 1.20, minimo: 4.00, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
+const FRETE = { porKm: 1.20, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -1073,6 +1073,7 @@ const salvarDestino = () => { try { localStorage.setItem("sarom-destino", JSON.s
 const kmTxt = km => km.toLocaleString("pt-BR",{maximumFractionDigits:1}) + " km";
 function valorFrete(km){
   const passo = FRETE.arredonda || 0.01;
+  if(km <= (FRETE.minimoAteKm || 0)) return FRETE.minimo;
   return Math.max(FRETE.minimo, Math.ceil(Math.round(km*FRETE.porKm*100)/100/passo - 1e-9)*passo);
 }
 const cepFmt = c => c.replace(/\D/g,"").replace(/^(\d{5})(\d)/,"$1-$2");
