@@ -1064,7 +1064,8 @@ let pagarPix = false;
 const retirada = () => document.querySelector('input[name=entrega][value=retirada]').checked;
 document.querySelectorAll('input[name=entrega]').forEach(r=>r.onchange=()=>atualizarLista());
 /* ----- frete por CEP ----- */
-let destino = null; try { destino = JSON.parse(localStorage.getItem("sarom-destino")) || null; } catch(e) {}
+const FRETE_VERSAO = 2; // muda quando o cálculo de distância muda, para não usar km antigos guardados no celular
+let destino = null; try { destino = JSON.parse(localStorage.getItem("sarom-destino")) || null; if(destino && destino.v !== FRETE_VERSAO) destino = null; } catch(e) {}
 const salvarDestino = () => { try { localStorage.setItem("sarom-destino", JSON.stringify(destino)); } catch(e) {} };
 const kmTxt = km => km.toLocaleString("pt-BR",{maximumFractionDigits:1}) + " km";
 function valorFrete(km){
@@ -1085,10 +1086,10 @@ async function calcularFrete(){
   st.className = "cep-end"; st.textContent = "Calculando...";
   $("#cep-calc").disabled = true;
   try {
-    const r = await fetch("/api/frete?cep=" + cep);
+    const r = await fetch(`/api/frete?v=${FRETE_VERSAO}&cep=${cep}`);
     const d = await r.json();
     if(!r.ok || !Number.isFinite(d.km)) throw new Error(d.erro || "Não conseguimos calcular o frete agora.");
-    destino = {cep, rua:d.rua, bairro:d.bairro, cidade:d.cidade, uf:d.uf, km:d.km, numero:"", compl:""};
+    destino = {v:FRETE_VERSAO, cep, rua:d.rua, bairro:d.bairro, cidade:d.cidade, uf:d.uf, km:d.km, numero:"", compl:""};
     salvarDestino(); atualizarLista();
     if(destino.km <= FRETE.maxKm) $("#cep-numero").focus();
   } catch(e) {
