@@ -16,7 +16,7 @@
 
    Diagnóstico: /api/frete?cep=00000000&debug=1 mostra todos os pontos encontrados. */
 const ORIGEM_CEP = "06753390";
-const ORIGEM_COORD = null; // ex.: { lat: -23.6000, lng: -46.7800 }
+const ORIGEM_COORD = { lat: -23.600, lng: -46.758 }; // sede (Google Maps, arredondado a ~100 m)
 
 const UA = { "User-Agent": "SAROM-site/1.1 (sarom-aromas.netlify.app)", "Accept-Language": "pt-BR" };
 const BAIRRO_RAIO_KM = 2.5;   // ponto a até 2,5 km do centro do bairro conta como "dentro do bairro"
