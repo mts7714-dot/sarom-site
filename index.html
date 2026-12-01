@@ -742,19 +742,19 @@ const PRODUTOS = [
    fotos:{"Capim-Limão":"img/vela-lata-capim-limao.jpg"}},
   {id:"difusor", cat:"Linha Casa", linha:"Difusor de ambiente · 150 ml", nome:"Difusor de varetas", tam:"150 ml",
    desc:"Frasco de vidro âmbar com varetas que perfumam o ambiente por semanas, sem chama.",
-   novo:true, inteira:true, aromas:ESS_CASA, preco:null,
+   novo:true, inteira:true, aromas:ESS_CASA, preco:34.50,
    fotos:{"Lavanda":"img/casa/difusor-lavanda.jpg", "Bamboo":"img/casa/difusor-bamboo.jpg", "Brasileira":"img/casa/difusor-brasileira.jpg",
           "Graciosa":"img/casa/difusor-graciosa.jpg", "Vanilla Sugar":"img/casa/difusor-vanilla-sugar.jpg",
           "Limão Siciliano":"img/casa/difusor-limao-siciliano.jpg", "Capim-Limão":"img/casa/difusor-capim-limao.jpg"}},
   {id:"spray", cat:"Linha Casa", linha:"Home spray · 200 ml", nome:"Home spray", tam:"200 ml",
    desc:"Borrife em lençóis, travesseiros, sofá, almofadas, cortinas e tapetes, e deixe a casa toda perfumada.",
-   novo:true, inteira:true, aromas:ESS_CASA, preco:null,
+   novo:true, inteira:true, aromas:ESS_CASA, preco:29.99,
    fotos:{"Lavanda":"img/casa/spray-lavanda.jpg", "Bamboo":"img/casa/spray-bamboo.jpg", "Brasileira":"img/casa/spray-brasileira.jpg",
           "Graciosa":"img/casa/spray-graciosa.jpg", "Vanilla Sugar":"img/casa/spray-vanilla-sugar.jpg",
           "Limão Siciliano":"img/casa/spray-limao-siciliano.jpg", "Capim-Limão":"img/casa/spray-capim-limao.jpg"}},
   {id:"kit-casa", cat:"Linha Casa", linha:"Kit Linha Casa · home spray + difusor", nome:"Kit Linha Casa",
-   desc:"Home spray 200 ml + difusor de varetas 150 ml, os dois na mesma essência. Quer essências diferentes? Escreva na observação.",
-   novo:true, inteira:true, aromas:ESS_CASA, preco:null,
+   desc:"Home spray 200 ml + difusor de varetas 150 ml, os dois na mesma essência. Sai R$ 7,49 mais barato do que comprar separado. Quer essências diferentes? Escreva na observação.",
+   novo:true, inteira:true, aromas:ESS_CASA, preco:57.00,
    fotos:{"Lavanda":"img/casa/par-lavanda.jpg", "Bamboo":"img/casa/par-bamboo.jpg", "Brasileira":"img/casa/par-brasileira.jpg",
           "Graciosa":"img/casa/par-graciosa.jpg", "Vanilla Sugar":"img/casa/par-vanilla-sugar-2.jpg",
           "Limão Siciliano":"img/casa/par-limao-siciliano.jpg", "Capim-Limão":"img/casa/par-capim-limao.jpg"}},
@@ -793,9 +793,9 @@ const KIT = [
    dica:"Perfume a casa: difusor de varetas e home spray, cada um com a sua essência.",
    opcoes:[
      {id:"difusor", nome:"Difusor de varetas · 150 ml", sub:"Perfuma o ambiente por semanas, sem chama.",
-      foto:"img/casa/difusor-lavanda.jpg", aromas:ESS_CASA, preco:null},
+      foto:"img/casa/difusor-lavanda.jpg", aromas:ESS_CASA, preco:34.50},
      {id:"spray", nome:"Home spray · 200 ml", sub:"Para lençóis, sofá, cortinas e tapetes.",
-      foto:"img/casa/spray-lavanda.jpg", aromas:ESS_CASA, preco:null},
+      foto:"img/casa/spray-lavanda.jpg", aromas:ESS_CASA, preco:29.99},
    ]},
 ];
 const KIT_MINIMO = 2;              // quantidade mínima de itens no kit
@@ -1056,7 +1056,7 @@ function mensagem(){
   }
   const endTxt = !k.ret && destino ? `\n\nEntrega: ${enderecoTxt()}` : "";
   const pix = pagarPix && k.temValor && !k.pendente ? `\n\nVou pagar pelo Pix do site (${reais(k.total)}) e envio o comprovante aqui.` : "";
-  const fim = k.ret ? "Quero retirar. Pode me passar o local e o horário?" : k.fora ? "Meu endereço fica fora da área de entrega do site. Conseguem entregar? Qual o frete e o prazo?" : !destino ? "Pode me passar o frete para o meu CEP e o prazo?" : "Qual o prazo de entrega?";
+  const fim = k.ret ? "Quero retirar. Pode me passar o local e o horário?" : k.fora ? "Meu endereço fica fora da área de entrega do site. Conseguem entregar? Qual o frete e o prazo?" : !destino && !k.gratis ? "Pode me passar o frete para o meu CEP e o prazo?" : "Qual o prazo de entrega?";
   return `Olá! Vi o catálogo da SAROM e gostaria de fazer um pedido:\n\n${linhas}${totais}${endTxt}${pix}\n\n${fim}`;
 }
 /* ----- Pix (BR Code estático, padrão do Banco Central) ----- */
