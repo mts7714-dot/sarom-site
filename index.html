@@ -723,8 +723,8 @@ const ESS_VELA = ["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","C
    preco: deixe null para mostrar "Consulte o valor".
    ilustr: desenho ilustrativo usado quando o produto ainda não tem nenhuma foto. */
 const PRODUTOS = [
-  {id:"sabonete", cat:"Sabonetes", linha:"Sabonete artesanal · 90 g", nome:"Sabonete artesanal", tam:"90 g",
-   desc:"Base glicerinada, com sementes esfoliantes. Embalado e etiquetado, pronto para presentear. São 12 essências.",
+  {id:"sabonete", cat:"Sabonetes", linha:"Sabonete artesanal · 90 g", nome:"Sabonete 90 g", tam:"90 g",
+   desc:"Sabonete de 90 g, com base glicerinada e sementes esfoliantes. Embalado e etiquetado, pronto para presentear. São 12 essências.",
    aromas:ESS_SABONETE, preco:9.99,
    fotos:{"Flor de Cerejeira":["img/sabonete-flor-cerejeira.jpg","50% 62%"], "Maracujá":"img/sabonete-maracuja.jpg",
           "Morango":"img/sabonete-morango.jpg", "Masculino":["img/sabonete-masculino.jpg","50% 62%"]}},
@@ -938,7 +938,7 @@ setInterval(()=>{
 function adicionar(p, a, qtd, obs){
   obs = (obs||"").trim();
   const it = lista.find(x=>x.id===p.id && x.aroma===a && (x.obs||"")===obs);
-  const g = p.tam || (p.linha.match(/\d+ g/)||[])[0]; const nome = p.nome + (g ? " · " + g : "");
+  const g = p.tam || (p.linha.match(/\d+ g/)||[])[0]; const nome = p.nome + (g && !p.nome.includes(g) ? " · " + g : "");
   it ? it.qtd += qtd : lista.push({id:p.id,nome,aroma:a,qtd,obs});
   salvar(); atualizarLista(); aviso(`${nome}${a&&!nome.includes(a)?` (${a})`:""} adicionado`);
 }
