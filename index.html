@@ -425,13 +425,52 @@
     #natal-destaque .deco-bolas{width:130px;right:-18px;top:-8px}
     .grade-natal{grid-template-columns:1fr;gap:18px}
   }
+
+  /* ===== TEMA BORDÔ (pedido 06/12): fundo bordô da logo v2 + dourado =====
+     Só vale com class="bordo" no <body>. Sem ela, volta o tema creme
+     (aí trocar também as imagens *-bordo.webp pelas versões creme em img/natal/). */
+  .bordo{--bordo:#3E0202;--bordo2:#4C0A0A;--ouro-claro:#E3C27A;--creme-txt:#F4E6C8;--creme-suave:#D9C3A0;
+         --marrom:#6E1219;--marrom2:#8A2A1E;--natal-vermelho:#C8323A}
+  .bordo{background-color:var(--bordo);color:var(--creme-txt)}
+  .bordo .hero-fundo, .bordo section{background-color:var(--bordo)!important}
+  .bordo section[style*="creme2"], .bordo #natal-destaque{background-color:var(--bordo2)!important}
+  .bordo header{background-color:var(--bordo);border-bottom-color:rgba(227,194,122,.35)}
+  .bordo{--neve:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23C9AE6A' opacity='.30'%3E%3Cpath d='M22 18l1.6 4.4 4.4 1.6-4.4 1.6L22 30l-1.6-4.4-4.4-1.6 4.4-1.6z'/%3E%3Cpath d='M128 64l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z'/%3E%3Cpath d='M70 142l1.6 4.4 4.4 1.6-4.4 1.6L70 154l-1.6-4.4-4.4-1.6 4.4-1.6z'/%3E%3Ccircle cx='160' cy='22' r='1.4'/%3E%3Ccircle cx='96' cy='34' r='1.1'/%3E%3Ccircle cx='40' cy='92' r='1.3'/%3E%3Ccircle cx='150' cy='128' r='1.2'/%3E%3Ccircle cx='108' cy='168' r='1.4'/%3E%3Ccircle cx='12' cy='160' r='1.1'/%3E%3C/g%3E%3Cg fill='none' stroke='%23C9AE6A' stroke-width='1' stroke-linejoin='round' opacity='.22'%3E%3Cpath d='M82 70l-7 9h4l-6 8h4l-6 8h22l-6-8h4l-6-8h4zM82 95v5'/%3E%3Cpath d='M160 150l-6 8h3.5l-5 7h3.5l-5 7h18l-5-7h3.5l-5-7h3.5zM160 172v4'/%3E%3Cpath d='M26 52l-5 7h3l-4 6h3l-4 6h14l-4-6h3l-4-6h3zM26 71v4'/%3E%3C/g%3E%3C/svg%3E")}
+  .bordo nav a{color:var(--ouro-claro)}
+  .bordo nav a:hover{color:#fff}
+  .bordo nav a[href="#natal-destaque"]{color:#fff!important}
+  .bordo .hero .selo{color:var(--ouro-claro)}
+  .bordo .hero p{color:var(--creme-txt)}
+  .bordo .hero .fotos .casal,.bordo .hero .fotos .quadro{border-color:rgba(227,194,122,.6)}
+  .bordo .botao.ouro{background:linear-gradient(180deg,#EBCD85,#B98A3E);color:#3E0202;font-weight:500}
+  .bordo .botao.ouro:hover{background:#E3C27A}
+  .bordo .botao.claro-ouro{color:var(--ouro-claro);border-color:var(--ouro-claro)}
+  .bordo .botao.claro-ouro:hover{background:rgba(227,194,122,.12)}
+  .bordo .titulo h2, .bordo .sobre h2{color:var(--ouro-claro)}
+  .bordo .titulo p, .bordo .sobre p{color:var(--creme-suave)}
+  .bordo .enfeite{background:var(--ouro-claro)}
+  .bordo .enfeite:after{color:var(--ouro-claro)}
+  .bordo #natal-destaque{border-color:rgba(227,194,122,.35)}
+  .bordo .selo-natal{background:#2F6B3F;border:1px solid var(--ouro-claro)}
+  .bordo .card, .bordo .grade-natal .card{border-color:rgba(227,194,122,.5);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+  .bordo .filtros button{border-color:rgba(227,194,122,.5)}
+  .bordo .filtros button[aria-pressed=true]{background:var(--ouro-claro);border-color:var(--ouro-claro);color:#3E0202}
+  .bordo .depo.vazio{background:rgba(255,250,234,.92);color:var(--suave)}
+  .bordo .duvida-btn{background:#FFFAEA}
+  .bordo footer{background-color:var(--bordo)!important;background-image:none!important;border-top-color:var(--ouro-claro);color:var(--creme-txt)}
+  .bordo footer a{color:var(--ouro-claro)}
+  .bordo footer small{color:var(--creme-suave)!important}
+  .bordo .pagina .pg-topo{background:var(--bordo);border-bottom-color:rgba(227,194,122,.35)}
+  .bordo .pagina .voltar{color:var(--ouro-claro)}
+  .bordo .gorro-logo .gorro{width:19%;left:-3%;top:-9%}
+  .bordo .marca .gorro-logo .gorro{width:18%;left:-5%;top:-22%}
 </style>
 </head>
-<body class="natal-on">
+<body class="natal-on bordo">
 
 <header>
   <div class="wrap topo">
-    <a class="marca" href="#inicio"><span class="gorro-logo"><img src="img/natal/marca-v2.webp" alt="SAROM"><img class="gorro" src="img/natal/enfeite-gorro.webp" alt=""></span></a>
+    <a class="marca" href="#inicio"><span class="gorro-logo"><img src="img/natal/marca-v2-bordo.webp" alt="SAROM"><img class="gorro" src="img/natal/enfeite-gorro-bordo.webp" alt=""></span></a>
     <div class="topo-dir">
     <nav>
       <a href="#natal-destaque" style="color:var(--natal-vermelho)">Natal</a>
@@ -451,9 +490,9 @@
 </header>
 
 <main id="inicio">
-  <div class="hero-fundo"><img class="natal-deco deco-bolas" src="img/natal/enfeite-bolas.webp" alt=""><img class="natal-deco deco-ramo" src="img/natal/enfeite-ramo.webp" alt=""><div class="wrap hero">
+  <div class="hero-fundo"><img class="natal-deco deco-bolas" src="img/natal/enfeite-bolas-bordo.webp" alt=""><img class="natal-deco deco-ramo" src="img/natal/enfeite-ramo-bordo.webp" alt=""><div class="wrap hero">
     <div>
-      <h1><span class="gorro-logo"><img src="img/natal/marca-completa-v2.webp" alt="SAROM · Sinta o momento"><img class="gorro" src="img/natal/enfeite-gorro.webp" alt=""></span></h1>
+      <h1><span class="gorro-logo"><img src="img/natal/marca-completa-v2-bordo.webp" alt="SAROM · Sinta o momento"><img class="gorro" src="img/natal/enfeite-gorro-bordo.webp" alt=""></span></h1>
       <span class="selo">Feito à mão em São Paulo</span>
       <p>Sabonetes artesanais, velas aromáticas e aromatizadores feitos em pequenos lotes, com aromas escolhidos para deixar a sua casa com a sua cara.</p>
       <a class="botao ouro" href="#produtos">Ver produtos</a>
@@ -469,8 +508,8 @@
   </div></div>
 
   <section id="natal-destaque" aria-labelledby="natal-titulo">
-    <img class="natal-deco deco-bolas" src="img/natal/enfeite-bolas.webp" alt="">
-    <img class="natal-deco deco-ramo" src="img/natal/enfeite-ramo.webp" alt="">
+    <img class="natal-deco deco-bolas" src="img/natal/enfeite-bolas-bordo.webp" alt="">
+    <img class="natal-deco deco-ramo" src="img/natal/enfeite-ramo-bordo.webp" alt="">
     <div class="wrap">
       <div class="titulo"><span class="selo-natal">Especial de Natal</span><h2 id="natal-titulo">Presentes de Natal</h2><p>Lembrancinhas e velas feitas à mão para a ceia, o amigo secreto e quem você ama.</p><div class="enfeite" style="--creme:#FFF4CC"></div></div>
       <div class="grade grade-natal" id="grade-natal"></div>
@@ -595,7 +634,7 @@
 <footer>
   <div class="wrap">
     <div>
-      <a class="marca" href="#inicio"><img src="img/marca-v2.jpg" alt="SAROM" style="height:34px"></a>
+      <a class="marca" href="#inicio"><img src="img/natal/marca-v2-bordo.webp" alt="SAROM" style="height:34px"></a>
       <small>Sinta o momento · São Paulo, SP</small>
     </div>
     <div style="text-align:right">
@@ -629,7 +668,7 @@
 <div class="pagina" id="pagina-produto" hidden aria-label="Detalhes do produto">
   <div class="pg-topo"><div class="wrap">
     <button class="voltar" type="button" id="pg-voltar">← Voltar ao catálogo</button>
-    <img src="img/marca-v2.jpg" alt="SAROM" style="height:34px;width:auto">
+    <img src="img/natal/marca-v2-bordo.webp" alt="SAROM" style="height:34px;width:auto">
   </div></div>
   <div class="wrap pg" id="pg"></div>
 </div>
