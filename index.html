@@ -455,6 +455,9 @@
   .bordo .card, .bordo .grade-natal .card{border-color:rgba(227,194,122,.5);box-shadow:0 10px 28px rgba(0,0,0,.28)}
   .bordo .filtros button{border-color:rgba(227,194,122,.5)}
   .bordo .filtros button[aria-pressed=true]{background:var(--ouro-claro);border-color:var(--ouro-claro);color:#3E0202}
+  /* textos dentro de caixas claras voltam a ser escuros (o fundo bordô deixa o texto geral creme) */
+  .bordo :is(.card,.depo,.recolhe,.passo,.info-box,.faq details,.ess,.etapa,.resumo,.pagina,.opcao,.kit,dialog,.toast){color:var(--texto)}
+  .bordo .toast{color:#fff}
   .bordo .depo.vazio{background:rgba(255,250,234,.92);color:var(--suave)}
   .bordo .duvida-btn{background:#FFFAEA}
   .bordo footer{background-color:var(--bordo)!important;background-image:none!important;border-top-color:var(--ouro-claro);color:var(--creme-txt)}
