@@ -414,7 +414,7 @@
   #natal-destaque .deco-ramo{display:block;left:auto;right:-30px;bottom:-26px;width:clamp(150px,20vw,240px);transform:scaleX(-1);opacity:.95}
   #natal-destaque .titulo{max-width:620px;margin-left:auto;margin-right:auto}
   .selo-natal{display:inline-block;font-size:12px;letter-spacing:.18em;text-transform:uppercase;background:var(--natal-vermelho);color:#fff;border-radius:999px;padding:5px 14px;margin-bottom:10px}
-  .grade-natal{display:grid;grid-template-columns:repeat(2,minmax(0,360px));justify-content:center;gap:24px}
+  .grade-natal{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
   .grade-natal .card{border-color:#E2C98C;box-shadow:0 8px 24px rgba(110,69,21,.10)}
   .etiqueta.natal-tag{background:var(--natal-vermelho);color:#fff}
   .preco.breve-preco{color:var(--natal-vermelho)}
@@ -502,21 +502,6 @@
     </div>
   </section>
 
-  <section id="natal" style="padding-top:8px">
-    <div class="wrap">
-      <div class="natal">
-        <img src="img/vela-natal.jpg" alt="Mini vela de Natal com guirlanda e Feliz Natal, presa no cartão postal com a Oração de Natal" style="width:100%;max-width:520px;margin:0 auto;display:block;border-radius:16px;height:auto;box-shadow:0 6px 20px rgba(110,69,21,.18)">
-        <div>
-          <span class="selo">Natal · em produção</span>
-          <h2>Mini vela de Natal</h2>
-          <p>A nossa mini vela ganhou roupa de festa: “Feliz Natal” na tampa e um adesivo especial. Um presente pequeno e cheiroso para amigo secreto, lembrancinha da família ou da equipe do trabalho.</p>
-          <ul><li>Mesma base da mini vela de 20 g</li><li>“Feliz Natal” na tampa e adesivo temático</li><li>Vem num cartão postal com a Oração de Natal, pronto para presentear</li><li>Encomendas em quantidade: consulte</li></ul>
-          <a class="botao zap" id="zap-natal" href="#" target="_blank" rel="noopener">Quero reservar</a>
-          <p class="aviso-ilustr" style="margin:10px 0 0;font-size:13px">Imagem ilustrativa. Produto em produção.</p>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <section id="essencias" style="background:var(--creme2)">
     <div class="wrap">
@@ -775,16 +760,24 @@ const ESS_VELA = ["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","C
    ilustr: desenho ilustrativo usado quando o produto ainda não tem nenhuma foto.
    NATAL: natal:true coloca o produto no destaque "Presentes de Natal" logo depois da capa.
    galeria: lista de fotos que passam em loop (para produto sem escolha de essência).
+   aromas2 + rot1/rot2: segunda escolha de essência (ex.: kit com vela e sabonetes).
    precoBreve: true = mostra "Preço em breve" e o botão vira "Consultar no WhatsApp" (não entra na soma do pedido).
       Quando tiver o preço: apague precoBreve e coloque o valor em preco. */
 const PRODUTOS = [
   {id:"kit-natal", cat:"Natal", natal:true, linha:"Kit lembrancinha natalina", nome:"Kit Lembrancinha Natalina",
    desc:"Mini sabonetes em formato de árvore de Natal e boneco de neve, num saquinho de organza com laço e tag SAROM. Perfeito para amigo secreto, família e equipe do trabalho.",
-   foto:["img/natal/natal-kit-lembrancinha.jpg","50% 78%"], aromas:[], preco:15.00},
+   foto:["img/natal/natal-kit-lembrancinha.jpg","50% 78%"], aromas:ESS_SABONETE, rot1:"Essência dos sabonetes", preco:15.00},
   {id:"vela-natal-120", cat:"Natal", natal:true, linha:"Vela natalina · 120 g", nome:"Vela Natalina", tam:"120 g",
    desc:"Vela de 120 g em pote branco canelado, com uma árvore de Natal de cera por cima e tag SAROM amarrada com sisal. Decora a mesa e perfuma a ceia.",
    galeria:[["img/natal/natal-vela-120-2.jpg","50% 55%"],["img/natal/natal-vela-120-1.jpg","50% 62%"],["img/natal/natal-vela-120-3.jpg","50% 60%"]],
-   aromas:[], preco:null, precoBreve:true},
+   aromas:ESS_VELA, rot1:"Essência da vela", preco:null, precoBreve:true},
+  {id:"mini-vela-natal", cat:"Natal", natal:true, linha:"Mini vela de Natal · 20 g", nome:"Mini vela de Natal", tam:"20 g",
+   desc:"A mini vela de 20 g com “Feliz Natal” na tampa e adesivo especial, presa num cartão postal com a Oração de Natal. Pronta para presentear.",
+   foto:["img/vela-natal.jpg","50% 50%"], aromas:ESS_VELA, rot1:"Essência da vela", preco:20.00},
+  {id:"kit-natal-vela-sabonete", cat:"Natal", natal:true, linha:"Kit Natal · vela + sabonetes", nome:"Kit Natal Vela + Sabonetes",
+   desc:"Vela Natalina 120 g + Kit Lembrancinha Natalina (mini sabonetes de árvore e boneco de neve no saquinho de organza). Você escolhe a essência da vela e a dos sabonetes.",
+   galeria:[["img/natal/natal-vela-120-2.jpg","50% 55%"],["img/natal/natal-kit-lembrancinha.jpg","50% 78%"]],
+   aromas:ESS_VELA, rot1:"Essência da vela", aromas2:ESS_SABONETE, rot2:"Essência dos sabonetes", preco:39.99},
   {id:"sabonete", cat:"Sabonetes", linha:"Sabonete artesanal · 90 g", nome:"Sabonete 90 g", tam:"90 g",
    desc:"Sabonete de 90 g, com base glicerinada e sementes esfoliantes. Embalado e etiquetado, pronto para presentear. São 12 essências.",
    aromas:ESS_SABONETE, preco:9.99,
@@ -1022,12 +1015,15 @@ function seletorHtml(p, sel){
   if(p.aromas.length<=1) return "";
   if(p.aromas.length<=CHIPS_ATE)
     return `<span class="rotulo">Escolha a essência</span><div class="aromas">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}">${a}</button>`).join("")}</div>`;
-  return `<label class="rotulo" for="ess-${p.id}">Escolha a essência <small>(${p.aromas.length} opções)</small></label>
-    <div class="ess-escolha"><i style="background:${corDe(sel)}"></i><select id="ess-${p.id}" data-sel>${p.aromas.map(a=>`<option${a===sel?" selected":""}>${a}</option>`).join("")}</select></div>`;
+  return `<label class="rotulo" for="ess-${p.id}">${p.rot1||"Escolha a essência"} <small>(${p.aromas.length} opções)</small></label>
+    <div class="ess-escolha"><i style="background:${corDe(sel)}"></i><select id="ess-${p.id}" data-sel>${p.aromas.map(a=>`<option${a===sel?" selected":""}>${a}</option>`).join("")}</select></div>`
+    + (p.aromas2 ? `<label class="rotulo" for="ess2-${p.id}">${p.rot2} <small>(${p.aromas2.length} opções)</small></label>
+    <div class="ess-escolha"><i data-cor2 style="background:${corDe(p.aromas2[0])}"></i><select id="ess2-${p.id}" data-sel2>${p.aromas2.map(a=>`<option>${a}</option>`).join("")}</select></div>` : "");
 }
+const aromaPedido = (p, a, b) => p.aromas2 ? `vela ${a} · sabonetes ${b}` : a;
 
 const precoTxt = p => p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor";
-const zapConsulta = p => zapLink(`Olá! Tenho interesse na ${p.nome}${p.tam?` (${p.tam})`:""} da SAROM. Qual o valor e as essências disponíveis?`);
+const zapConsulta = (p, a) => zapLink(`Olá! Tenho interesse na ${p.nome}${p.tam?` (${p.tam})`:""}${a?`, essência ${a},`:""} da SAROM. Qual o valor?`);
 function desenharProdutos(){
   desenharCards($("#grade"), PRODUTOS.filter(p=>filtro==="Todos"||p.cat===filtro));
 }
@@ -1052,7 +1048,7 @@ function desenharCards(grade, itens){
           <span class="preco${p.precoBreve&&!p.preco?" breve-preco":""}">${precoTxt(p)}</span></div>
         <div class="acoes">
           ${p.abreKit ? `<button class="botao" data-abrir-kit="${p.abreKit===true?"kit":p.abreKit}">Montar meu kit</button>` : p.precoBreve && !p.preco
-            ? `<a class="botao zap" target="_blank" rel="noopener" href="${zapConsulta(p)}">Consultar no WhatsApp</a>` : p.breve
+            ? `<a class="botao zap" target="_blank" rel="noopener" data-consulta href="${zapConsulta(p, sel)}">Consultar no WhatsApp</a>` : p.breve
             ? `<a class="botao claro" target="_blank" rel="noopener" data-avise>Quero ser avisado</a>`
             : `<button class="botao" data-add>Adicionar à lista</button>`}
         </div>
@@ -1072,17 +1068,20 @@ function desenharCards(grade, itens){
       const et = card.querySelector(".etiqueta:not(.novo):not(.breve)"); if(et && p.fotos) et.hidden = !fotoDe(p,a);
       if(!temCarrossel(p) && p.fotos){ const f = fotoDe(p,a); const img = card.querySelector(".foto img"); if(f && img) img.src = f.src; }
       atualizarAvise();
+      const cons = card.querySelector("[data-consulta]"); if(cons) cons.href = zapConsulta(p, a);
     };
     const car = ligarCarrossel(card.querySelector(".foto"), p, p.galeria ? ()=>{} : mostrar);
     car.ir(fotoInicial(p), false);
-    const escolher = a => { car.ir(a, true); mostrar(a); };
+    const escolher = a => { if(!p.galeria) car.ir(a, true); mostrar(a); };
+    let sel2 = p.aromas2 ? p.aromas2[0] : "";
+    const s2 = card.querySelector("[data-sel2]"); if(s2) s2.onchange = () => { sel2 = s2.value; card.querySelector("[data-cor2]").style.background = corDe(sel2); };
     card.querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>escolher(b.dataset.a));
     const s = card.querySelector("[data-sel]"); if(s) s.onchange = () => escolher(s.value);
     const avise = card.querySelector("[data-avise]");
     const atualizarAvise = () => { if(avise) avise.href = zapLink(`Olá! Quero ser avisado(a) quando o ${p.nome}${p.aromas.length?` (${sel})`:""} da SAROM estiver disponível.`); };
     atualizarAvise();
     const add = card.querySelector("[data-add]");
-    if(add) add.onclick = () => adicionar(p, sel, 1, "");
+    if(add) add.onclick = () => adicionar(p, aromaPedido(p, sel, sel2), 1, "");
   });
 }
 
@@ -1398,27 +1397,32 @@ function paginaProduto(id){
       <h2>${p.nome}</h2>
       <p class="desc">${p.desc}</p>
       <p class="preco${p.precoBreve&&!p.preco?" breve-preco":""}">${p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : "Consulte o valor"}</p>
-      ${p.aromas.length>1?`<span class="rotulo">Escolha a essência (${p.aromas.length} opções)</span>`:""}
+      ${p.aromas.length>1?`<span class="rotulo">${p.rot1||"Escolha a essência"} (${p.aromas.length} opções)</span>`:""}
       <div class="aromas${p.aromas.length>4?" muitos":""}"${p.aromas.length?"":" hidden"}>${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>
       <p class="nota" id="pg-nota"${notas(sel)?"":" hidden"}>${notas(sel)}</p>
+      ${p.aromas2 ? `<span class="rotulo">${p.rot2} (${p.aromas2.length} opções)</span>
+      <div class="aromas muitos" id="pg-aromas2">${p.aromas2.map((a,i)=>`<button aria-pressed="${i===0}" data-a2="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>` : ""}
       <label class="rotulo" for="pg-obs">Observações (opcional)</label>
       <textarea id="pg-obs" maxlength="250" placeholder="Ex.: é para presente, recado para o cartão, data que precisa receber..."></textarea>
       <div class="compra">
         <span class="qtd"><button type="button" data-q="-1" aria-label="Diminuir">−</button><b id="pg-qtd">1</b><button type="button" data-q="1" aria-label="Aumentar">+</button></span>
         <button class="botao" type="button" id="pg-add">Adicionar à lista</button>
       </div>
-      ${p.precoBreve && !p.preco ? `<a class="botao zap" target="_blank" rel="noopener" href="${zapConsulta(p)}">Consultar no WhatsApp</a>` : ""}
+      ${p.precoBreve && !p.preco ? `<a class="botao zap" target="_blank" rel="noopener" id="pg-consulta" href="${zapConsulta(p, sel)}">Consultar no WhatsApp</a>` : ""}
     </div>`;
   const mostrar = a => {
     sel = a;
-    $("#pg").querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.a===a));
+    $("#pg").querySelectorAll(".aromas button[data-a]").forEach(x=>x.setAttribute("aria-pressed", x.dataset.a===a));
     $("#pg-nota").textContent = notas(a); $("#pg-nota").hidden = !notas(a);
+    if($("#pg-consulta")) $("#pg-consulta").href = zapConsulta(p, a);
   };
+  let sel2 = p.aromas2 ? p.aromas2[0] : "";
+  $("#pg").querySelectorAll("[data-a2]").forEach(b=>b.onclick=()=>{ sel2 = b.dataset.a2; $("#pg").querySelectorAll("[data-a2]").forEach(x=>x.setAttribute("aria-pressed", x===b)); });
   const car = ligarCarrossel($("#pg .foto"), p, p.galeria ? ()=>{} : mostrar);
   car.ir(fotoInicial(p), false);
-  $("#pg").querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>{ car.ir(b.dataset.a, true); mostrar(b.dataset.a); });
+  $("#pg").querySelectorAll(".aromas button[data-a]").forEach(b=>b.onclick=()=>{ if(!p.galeria) car.ir(b.dataset.a, true); mostrar(b.dataset.a); });
   $("#pg").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ qtd = Math.max(1, qtd + +b.dataset.q); $("#pg-qtd").textContent = qtd; });
-  $("#pg-add").onclick = () => { adicionar(p, sel, qtd, $("#pg-obs").value); $("#pg-obs").value = ""; qtd = 1; $("#pg-qtd").textContent = 1; };
+  $("#pg-add").onclick = () => { adicionar(p, aromaPedido(p, sel, sel2), qtd, $("#pg-obs").value); $("#pg-obs").value = ""; qtd = 1; $("#pg-qtd").textContent = 1; };
   if(p.precoBreve && !p.preco){ $("#pg .compra").remove(); $("#pg-obs").previousElementSibling.remove(); $("#pg-obs").remove(); }
   pg.hidden = false; pg.scrollTop = 0; document.body.style.overflow = "hidden";
 }
@@ -1441,7 +1445,6 @@ $("#lista-btn").onclick = () => $("#dlg").showModal();
 $("#fechar").onclick = () => $("#dlg").close();
 $("#zap-geral").href = $("#zap-rodape").href = zapLink("Olá! Vi o catálogo da SAROM e gostaria de mais informações.");
 if(INSTAGRAM) $("#insta").outerHTML = `<a id="insta" href="${INSTAGRAM}" target="_blank" rel="noopener">Instagram @sarom_aromas</a>`;
-$("#zap-natal").href = zapLink("Olá! Quero reservar a mini vela de Natal da SAROM. Quantidade: ");
 /* ----- Mural de depoimentos ----- */
 const esc = t => String(t??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nomesProdutos = PRODUTOS.filter(p=>!p.abreKit).map(p=>p.nome);
