@@ -83,6 +83,9 @@ textarea{min-height:90px;resize:vertical}
 .status{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .status button{border:1px solid var(--linha);background:#fff;border-radius:10px;padding:8px 4px;font-size:13px}
 .status button.on{background:var(--cor);border-color:var(--cor);color:#fff;font-weight:600}
+.passos-pix{display:grid;gap:8px;margin-top:10px}
+.passos-pix .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:99px;background:rgba(255,255,255,.25);font-size:14px;margin-right:4px}
+.passos-pix .btn.claro .num,.passos-pix .btn.borda .num{background:var(--creme2)}
 .qr{display:flex;justify-content:center;margin:8px 0}
 .qr img{width:200px;height:200px;image-rendering:pixelated}
 .tab{width:100%;border-collapse:collapse;font-size:14.5px}
@@ -432,7 +435,7 @@ function mensagemPix(p){
   else if(k.cupom && k.cupom.tipo==="frete") m += `\nCupom ${p.cupom}: frete grátis`;
   m += p.entrega==="retirada" ? `\nRetirada (sem frete)` : `\nFrete: ${k.frete ? reais(k.frete) : "grátis"}`;
   m += `\n*Total: ${reais(k.total)}*`;
-  m += `\n\nPara pagar, copie o código abaixo e cole no app do seu banco, em *Pix copia e cola*:\n\n${codigoPix(k.total, p.id)}\n\nAssim que pagar, me mande o comprovante por aqui. Obrigada!`;
+  m += `\n\nNa próxima mensagem vou te mandar o código Pix já com o valor. É só copiar e colar no app do seu banco, em *Pix copia e cola*.\n\nAssim que pagar, me mande o comprovante por aqui. Obrigada!`;
   return m;
 }
 
@@ -488,6 +491,7 @@ function cardPedido(p){
 }
 
 /* ---------- detalhe do pedido ---------- */
+const passoPix = {};
 function telaPedido(id){
   const p = PEDIDOS.find(x=>x.id==id); if(!p){ location.hash = "#pedidos"; return; }
   const k = calcular(p), s = ST(p.status);
@@ -511,13 +515,14 @@ function telaPedido(id){
     <div class="card"><h3>${p.entrega==="retirada"?"Retirada":"Entrega"}</h3><div>${esc(p.endereco||(p.entrega==="retirada"?"Cliente vai retirar.":"Sem endereço anotado."))}</div>${p.obs?`<p class="sub" style="margin:8px 0 0">Obs.: ${esc(p.obs)}</p>`:""}</div>
     <div class="card"><h3>Cobrar no Pix</h3>
       ${p.pago_no_site && !["pago","producao","pronto","entregue"].includes(p.status) ? `<div class="aviso">O cliente disse que ia pagar pelo Pix do site. Confira o comprovante e o app do banco antes de marcar como pago.</div>` : ""}
-      <p class="sub" style="margin:0">Abre o WhatsApp do cliente com o resumo do pedido e o Pix copia e cola de <b>${reais(k.total)}</b>.</p>
-      <div class="botoes">
-        <a class="btn verde" id="cobrar" href="${p.whats?whatsLink(p.whats, mensagemPix(p)):"#"}" target="_blank" rel="noopener">Mandar resumo + Pix</a>
-        <a class="btn borda" href="${p.whats?whatsLink(p.whats, pix):"#"}" target="_blank" rel="noopener" id="so-cod">Mandar só o código</a>
+      <p class="sub" style="margin:0">São duas mensagens: primeiro o resumo, depois o código Pix de <b>${reais(k.total)}</b> sozinho, para o cliente só tocar e copiar.</p>
+      <div class="passos-pix">
+        <a class="btn ${passoPix[p.id]?"borda":"verde"}" id="cobrar" href="${p.whats?whatsLink(p.whats, mensagemPix(p)):"#"}" target="_blank" rel="noopener"><span class="num">1</span> Mandar resumo${passoPix[p.id]?" ✓":""}</a>
+        <a class="btn ${passoPix[p.id]?"verde":"claro"}" href="${p.whats?whatsLink(p.whats, pix):"#"}" target="_blank" rel="noopener" id="so-cod"><span class="num">2</span> Mandar código Pix</a>
       </div>
+      ${passoPix[p.id]?`<p class="mini" style="margin:6px 0 0">Resumo enviado. Agora volte aqui e toque em <b>2</b> para mandar o código.</p>`:""}
       ${p.whats?"":`<div class="aviso">Falta o WhatsApp do cliente. Toque em Editar para colocar, ou copie a mensagem.</div>`}
-      <div class="botoes"><button class="btn claro" id="copiar-msg">Copiar mensagem</button><button class="btn claro" id="copiar-pix">Copiar código Pix</button><button class="btn claro" id="ver-qr">Mostrar QR</button></div>
+      <div class="botoes"><button class="btn claro" id="copiar-msg">Copiar resumo</button><button class="btn claro" id="copiar-pix">Copiar código Pix</button><button class="btn claro" id="ver-qr">Mostrar QR</button></div>
       <div class="qr" id="qr" hidden></div>
     </div>
     <div class="botoes"><a class="btn borda" href="#editar/${p.id}">✏️ Editar pedido</a><button class="btn borda" id="apagar" style="color:#a3261c">Apagar</button></div>`);
@@ -526,7 +531,8 @@ function telaPedido(id){
   $("#copiar-pix").onclick = () => copiar(pix, "Código Pix copiado");
   $("#ver-qr").onclick = () => { const q = qrcode(0,"M"); q.addData(pix); q.make(); $("#qr").innerHTML = q.createImgTag(6,0); $("#qr").hidden = false; };
   if(!p.whats){ $("#cobrar").onclick = $("#so-cod").onclick = e => { e.preventDefault(); aviso("Coloque o WhatsApp do cliente em Editar"); }; }
-  else $("#cobrar").addEventListener("click", () => { if(p.status==="novo") mudarStatus(p, "aguardando", true); });
+  else { $("#cobrar").addEventListener("click", () => { passoPix[p.id] = true; if(p.status==="novo") mudarStatus(p, "aguardando", true); setTimeout(()=>telaPedido(p.id), 300); });
+    $("#so-cod").addEventListener("click", () => { if(p.status==="novo") mudarStatus(p, "aguardando", true); }); }
   $("#apagar").onclick = async () => { if(!confirm(`Apagar o pedido nº ${p.id} de ${p.cliente||"sem nome"}? Não dá para desfazer.`)) return;
     try { await db.apagarPedido(p.id); PEDIDOS = PEDIDOS.filter(x=>x.id!==p.id); aviso("Pedido apagado"); location.hash = "#pedidos"; } catch(e){ aviso(e.message); } };
 }
