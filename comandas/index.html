@@ -27,6 +27,8 @@ main{max-width:760px;margin:0 auto;padding:14px}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fffdf8;border-top:1px solid var(--linha);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .nav a{flex:1;text-align:center;text-decoration:none;color:var(--suave);font-size:11.5px;padding:6px 0;border-radius:10px}
 .nav a i{display:block;font-style:normal;font-size:21px;line-height:1.1}
+.nav a{position:relative}
+.nav .badge{position:absolute;top:2px;left:calc(50% + 6px);background:#c0392b;color:#fff;border-radius:99px;font-size:11px;font-weight:700;min-width:18px;height:18px;line-height:18px;padding:0 5px}
 .nav a.on{color:var(--bordo);font-weight:600;background:var(--creme2)}
 .nav a.novo i{background:var(--bordo);color:#f1d9a5;width:38px;height:30px;border-radius:12px;margin:0 auto 1px;line-height:30px;font-size:22px}
 .card{background:#fff;border:1px solid var(--linha);border-radius:var(--r);padding:14px;margin:0 0 12px}
@@ -106,6 +108,7 @@ textarea{min-height:90px;resize:vertical}
 .login{max-width:380px;margin:12vh auto 0;padding:0 18px}
 .login .logo{text-align:center;color:var(--bordo);font-family:Georgia,serif;letter-spacing:.3em;font-size:30px;margin-bottom:4px}
 .login .sub{text-align:center;margin-bottom:18px}
+.pin{text-align:center;font-size:26px!important;letter-spacing:.5em;padding:12px!important}
 .erro{color:#a3261c;font-size:14px;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b1a12;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
@@ -114,6 +117,8 @@ textarea{min-height:90px;resize:vertical}
 details.colar summary{cursor:pointer;font-weight:600;color:var(--bordo);list-style:none}
 details.colar summary::-webkit-details-marker{display:none}
 .mini{font-size:12.5px;color:var(--suave)}
+.midias{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.midias img,.midias video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--creme2)}
 @media (min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -211,6 +216,12 @@ function valorFrete(km){ const F = CAT.FRETE, passo = F.arredonda || 0.01, base 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let sessao = null; try { sessao = JSON.parse(localStorage.getItem("sarom-comandas")) || null; } catch(e) {}
 const guardarSessao = s => { sessao = s; try { s ? localStorage.setItem("sarom-comandas", JSON.stringify(s)) : localStorage.removeItem("sarom-comandas"); } catch(e) {} };
+async function entrarComSenha(senha){
+  const r = await fetch(`${SB.url}/functions/v1/comandas-entrar`, {method:"POST", headers:{apikey:SB.chave, Authorization:"Bearer "+SB.chave, "Content-Type":"application/json"}, body:JSON.stringify({senha})});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok || !d.access_token) throw new Error(d.erro || "Não deu para entrar agora.");
+  guardarSessao({token:d.access_token, refresh:d.refresh_token, expira:Date.now() + d.expires_in*1000});
+}
 async function auth(tipo, corpo){
   const r = await fetch(`${SB.url}/auth/v1/token?grant_type=${tipo}`, {method:"POST", headers:{apikey:SB.chave, "Content-Type":"application/json"}, body:JSON.stringify(corpo)});
   const d = await r.json().catch(()=>({}));
@@ -240,12 +251,20 @@ const db = DEMO ? demoDb() : {
   insumos: () => rest("insumos?select=*"),
   salvarInsumo: i => rest("insumos?on_conflict=nome", {method:"POST", body:i, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   souEquipe: () => rest("equipe?select=email").then(r=>r.length>0),
+  lancamentos: () => rest("lancamentos?select=*&order=data.desc,id.desc&limit=2000"),
+  salvarLanc: l => rest("lancamentos", {method:"POST", body:semId(l)}).then(x=>x[0]),
+  apagarLanc: id => rest(`lancamentos?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
+  posts: () => rest("posts?select=*&order=criado_em.desc&limit=300"),
+  comentarios: () => rest("comentarios?select=*&order=criado_em.desc&limit=500"),
+  aprovar: (tab, id, sim) => rest(`${tab}?id=eq.${id}`, {method:"PATCH", body:{aprovado:sim}}).then(x=>x[0]),
+  apagarMural: (tab, id) => rest(`${tab}?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
 };
 function semId(o){ const c = {...o}; delete c.id; delete c.criado_em; delete c.atualizado_em; return c; }
 
 /* ---------- estado ---------- */
-let PEDIDOS = [], RECEITAS = [], INSUMOS = [];
-async function recarregar(){ [PEDIDOS, RECEITAS, INSUMOS] = await Promise.all([db.pedidos(), db.receitas(), db.insumos()]); }
+let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [];
+async function recarregar(){ [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios()]); }
+const pendMural = () => POSTS.filter(p=>!p.aprovado).length + COMENT.filter(c=>!c.aprovado).length;
 
 /* =========================================================
    Ler a mensagem que o site manda para o WhatsApp
@@ -334,12 +353,12 @@ function mensagemPix(p){
    Telas
    ========================================================= */
 const app = () => $("#app");
-const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["compras","🛒","Compras"],["receitas","🧪","Receitas"],["resumo","📈","Resumo"]];
+const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["compras","🛒","Compras"],["financeiro","💰","Financeiro"],["mural","💬","Mural"]];
 function moldura(ativa, corpo){
   app().innerHTML = `${DEMO?`<div class="demo">Modo de teste: dados de exemplo, só neste aparelho</div>`:""}
   <header class="topo"><div class="marca">SAROM<small>Comandas</small></div>${DEMO?"":`<button class="sair" id="sair">Sair</button>`}</header>
   <main>${corpo}</main>
-  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}</a>`).join("")}</nav>`;
+  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}</a>`).join("")}</nav>`;
   const s = $("#sair"); if(s) s.onclick = () => { guardarSessao(null); location.hash = ""; iniciar(); };
   scrollTo(0,0);
 }
@@ -347,11 +366,11 @@ function moldura(ativa, corpo){
 /* ---------- login ---------- */
 function telaLogin(msg){
   app().innerHTML = `<div class="login"><div class="logo">SAROM</div><p class="sub">Comandas · só para a equipe</p>
-    <form id="f" class="card"><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required>
-    <label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required>
-    <div class="erro" id="er">${esc(msg||"")}</div><button class="btn cheio" style="margin-top:14px">Entrar</button></form></div>`;
+    <form id="f" class="card"><label for="se">Senha</label><input id="se" class="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus>
+    <div class="erro" id="er">${esc(msg||"")}</div><button class="btn cheio" style="margin-top:14px">Entrar</button>
+    <p class="mini" style="text-align:center;margin:10px 0 0">Depois de entrar, este aparelho fica lembrado.</p></form></div>`;
   $("#f").onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; $("#er").textContent = "";
-    try { await auth("password", {email:$("#em").value.trim(), password:$("#se").value}); await iniciar(); }
+    try { await entrarComSenha($("#se").value.trim()); await iniciar(); }
     catch(err){ $("#er").textContent = err.message; b.disabled = false; } };
 }
 
@@ -572,7 +591,7 @@ function telaCompras(){
   const est = n => +(INSUMOS.find(i=>i.nome===n)||{}).estoque || 0;
   const linhas = e.precisa.map(x=>({...x, est:est(x.nome), comprar:Math.max(0, x.qtd - est(x.nome))})).filter(x=>!soFalta || x.comprar>0);
   const nPed = PEDIDOS.filter(p=>A_PRODUZIR.includes(p.status)).length;
-  moldura("compras", `<h2 style="margin:0 0 4px">Produzir e comprar</h2>
+  moldura("compras", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0 0 4px">Produzir e comprar</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">🧪 Receitas</a></div>
     <p class="sub" style="margin:0 0 12px">Soma dos ${nPed} pedidos que ainda não ficaram prontos (novos, aguardando Pix, pagos e em produção).</p>
     ${e.faltaReceita.length ? `<div class="aviso"><b>A conta de insumos está incompleta.</b> Falta preencher na aba <a href="#receitas">Receitas</a>:<br>${e.faltaReceita.slice(0,6).map(esc).join("<br>")}${e.faltaReceita.length>6?`<br>e mais ${e.faltaReceita.length-6}…`:""}</div>` : ""}
     ${e.semProduto.length ? `<div class="aviso">Itens que não entram na conta (produto não reconhecido): ${e.semProduto.map(esc).join(", ")}</div>` : ""}
@@ -598,7 +617,7 @@ function telaCompras(){
 function telaReceitas(){
   const ordem = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto)])];
   const vazias = RECEITAS.filter(r=>r.tipo!=="produto" && (r.qtd==null || r.qtd==="")).length;
-  moldura("receitas", `<h2 style="margin:0 0 4px">Receitas</h2>
+  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>
     <p class="sub" style="margin:0 0 12px">Quanto cada produto gasta. É daqui que sai a lista de compras. Os campos em laranja ainda estão vazios${vazias?` (${vazias})`:""}.</p>
     ${ordem.map(id=>{ const ls = RECEITAS.filter(r=>r.produto===id);
       return `<div class="card"><h3>${esc(nomeDe(id))}</h3>
@@ -625,31 +644,152 @@ function telaReceitas(){
     try { const n = await db.salvarReceita({produto:id, tipo, ref, qtd, unidade:un, slot:1}); RECEITAS.push(n); telaReceitas(); aviso("Adicionado"); } catch(e){ aviso(e.message); } });
 }
 
-/* ---------- resumo do mês ---------- */
+/* ---------- financeiro (resumo do mês + geral + lançamentos) ---------- */
 let mesRef = new Date(); mesRef.setDate(1);
-function telaResumo(){
+let finAba = "mes";
+const PAGOS = ["pago","producao","pronto","entregue"];
+const dataVenda = p => p.pago_em || p.criado_em;
+const TIPOS_L = {investimento:{nome:"Investimento", cor:"#1f6f8b", dica:"Dinheiro que um sócio colocou no negócio"},
+  gasto:{nome:"Gasto", cor:"#a3261c", dica:"Compra de insumos, embalagem, gasolina, divulgação…"},
+  retirada:{nome:"Retirada", cor:"#8a4fa3", dica:"Dinheiro que saiu do caixa para um sócio (devolução do capital ou parte do lucro)"},
+  entrada:{nome:"Entrada avulsa", cor:"#2f7a3d", dica:"Venda ou dinheiro que entrou fora das comandas (feira, venda antiga…)"}};
+const CATS = ["Insumos","Embalagem","Entrega / combustível","Divulgação","Equipamento","Taxas","Outros"];
+const SOCIOS = ["Matheus","Jessica"];
+const somaL = (tipo, f=()=>true) => LANC.filter(l=>l.tipo===tipo && f(l)).reduce((s,l)=>s+(+l.valor||0),0);
+const noMes = (iso, ini, fim) => { const d = new Date(String(iso).length===10 ? iso+"T12:00:00" : iso); return d>=ini && d<fim; };
+const nomeDoMes = d => { const t = d.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}); return t[0].toUpperCase()+t.slice(1); };
+
+function contasGerais(){
+  const investido = somaL("investimento"), gastos = somaL("gasto"), entradas = somaL("entrada"), retiradas = somaL("retirada");
+  const vendas = PEDIDOS.filter(p=>PAGOS.includes(p.status)).reduce((s,p)=>s+(+p.total||0),0);
+  const lucro = vendas + entradas - gastos;
+  // combinado: até devolver o capital, metade do lucro devolve o investimento e metade é da Jessica; depois 60% Jessica / 40% Matheus
+  const fase1 = Math.max(0, Math.min(lucro, 2*investido)), fase2 = Math.max(0, lucro - fase1);
+  const devolvido = fase1/2, jessica = fase1/2 + fase2*0.6, matheusLucro = fase2*0.4;
+  const retirou = q => somaL("retirada", l=>l.quem===q);
+  return {investido, gastos, entradas, retiradas, vendas, lucro, devolvido, jessica, matheusLucro, fase2: fase2>0,
+    caixa: investido + vendas + entradas - gastos - retiradas,
+    direito: {Matheus: devolvido + matheusLucro, Jessica: jessica}, retirou: {Matheus: retirou("Matheus"), Jessica: retirou("Jessica")}};
+}
+
+function telaFinanceiro(){
+  const abas = [["mes","Este mês"],["geral","Geral e divisão"],["lanc","Lançamentos"]];
+  const corpo = finAba==="geral" ? finGeral() : finAba==="lanc" ? finLanc() : finMes();
+  moldura("financeiro", `<div class="chips">${abas.map(([id,nm])=>`<button class="chip ${id===finAba?"on":""}" data-aba="${id}">${nm}</button>`).join("")}</div>${corpo}`);
+  document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>{ finAba = b.dataset.aba; telaFinanceiro(); });
+  if(finAba==="mes"){ $("#m-ant").onclick = () => { mesRef.setMonth(mesRef.getMonth()-1); telaFinanceiro(); }; $("#m-prox").onclick = () => { mesRef.setMonth(mesRef.getMonth()+1); telaFinanceiro(); }; }
+  if(finAba==="lanc") ligarLanc();
+}
+
+function finMes(){
   const ini = new Date(mesRef.getFullYear(), mesRef.getMonth(), 1), fim = new Date(mesRef.getFullYear(), mesRef.getMonth()+1, 1);
-  const doMes = PEDIDOS.filter(p=>{ const d = new Date(p.criado_em); return d>=ini && d<fim && p.status!=="cancelado"; });
-  const pagos = doMes.filter(p=>["pago","producao","pronto","entregue"].includes(p.status));
-  const fat = doMes.reduce((s,p)=>s+(+p.total||0),0), rec = pagos.reduce((s,p)=>s+(+p.total||0),0);
-  const frete = doMes.reduce((s,p)=>s+(+p.frete||0),0), desc = doMes.reduce((s,p)=>s+(+p.desconto||0),0);
+  const doMes = PEDIDOS.filter(p=>noMes(p.criado_em, ini, fim) && p.status!=="cancelado");
+  const pagosMes = PEDIDOS.filter(p=>PAGOS.includes(p.status) && noMes(dataVenda(p), ini, fim));
+  const fat = doMes.reduce((s,p)=>s+(+p.total||0),0), rec = pagosMes.reduce((s,p)=>s+(+p.total||0),0);
+  const aReceber = doMes.filter(p=>!PAGOS.includes(p.status)).reduce((s,p)=>s+(+p.total||0),0);
+  const gastos = somaL("gasto", l=>noMes(l.data, ini, fim)), entradas = somaL("entrada", l=>noMes(l.data, ini, fim));
+  const lucro = rec + entradas - gastos;
   const pct = Math.min(100, Math.round(doMes.length/PONTO_EQUILIBRIO*100));
   const top = {}; doMes.forEach(p=>p.itens.forEach(i=>{ top[i.nome] = (top[i.nome]||0) + (+i.qtd||0); }));
   const ess = {}; doMes.forEach(p=>p.itens.forEach(i=>[i.aroma,i.aroma2].filter(Boolean).forEach(a=>{ ess[a] = (ess[a]||0) + (+i.qtd||0); })));
   const cup = {}; doMes.filter(p=>p.cupom).forEach(p=>{ cup[p.cupom] = (cup[p.cupom]||0)+1; });
   const lst = o => Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const nm0 = ini.toLocaleDateString("pt-BR",{month:"long",year:"numeric"}); const nomeMes = nm0[0].toUpperCase() + nm0.slice(1);
-  moldura("resumo", `<div class="mes"><button id="m-ant" aria-label="Mês anterior">‹</button><h2>${nomeMes}</h2><button id="m-prox" aria-label="Próximo mês">›</button></div>
-    <div class="kpis"><div class="kpi"><b>${doMes.length}</b><span>pedidos</span></div><div class="kpi"><b>${reais(fat)}</b><span>vendido</span></div>
-      <div class="kpi"><b>${reais(rec)}</b><span>já recebido</span></div><div class="kpi"><b>${reais(doMes.length?fat/doMes.length:0)}</b><span>por pedido (média)</span></div></div>
+  const tabela = o => `<table class="tab">${lst(o).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n"><b>${q}</b></td></tr>`).join("")}</table>`;
+  return `<div class="mes"><button id="m-ant" aria-label="Mês anterior">‹</button><h2>${nomeDoMes(ini)}</h2><button id="m-prox" aria-label="Próximo mês">›</button></div>
+    <div class="kpis"><div class="kpi"><b>${doMes.length}</b><span>pedidos</span></div><div class="kpi"><b>${reais(rec)}</b><span>recebido</span></div>
+      <div class="kpi"><b>${reais(gastos)}</b><span>gastos</span></div><div class="kpi"><b style="color:${lucro<0?"#a3261c":"var(--ok)"}">${reais(lucro)}</b><span>lucro do mês</span></div></div>
     <div class="card"><h3>Ponto de equilíbrio</h3><div class="barra"><i style="width:${pct}%"></i></div>
       <div class="sub">${doMes.length} de ${PONTO_EQUILIBRIO} pedidos${doMes.length>=PONTO_EQUILIBRIO?" · meta batida! 🎉":` · faltam ${PONTO_EQUILIBRIO-doMes.length}`}</div></div>
-    <div class="card totais"><div><span>A receber (ainda não pagos)</span><span>${reais(fat-rec)}</span></div><div><span>Frete cobrado</span><span>${reais(frete)}</span></div><div><span>Descontos de cupom</span><span>${reais(desc)}</span></div></div>
-    <div class="card"><h3>Mais vendidos</h3>${lst(top).length?`<table class="tab">${lst(top).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n"><b>${q}</b></td></tr>`).join("")}</table>`:`<p class="sub">Sem pedidos neste mês.</p>`}</div>
-    <div class="card"><h3>Essências mais pedidas</h3>${lst(ess).length?`<table class="tab">${lst(ess).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n"><b>${q}</b></td></tr>`).join("")}</table>`:`<p class="sub">—</p>`}</div>
-    ${lst(cup).length?`<div class="card"><h3>Cupons usados</h3><table class="tab">${lst(cup).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n"><b>${q}</b></td></tr>`).join("")}</table></div>`:""}`);
-  $("#m-ant").onclick = () => { mesRef.setMonth(mesRef.getMonth()-1); telaResumo(); };
-  $("#m-prox").onclick = () => { mesRef.setMonth(mesRef.getMonth()+1); telaResumo(); };
+    <div class="card totais"><div><span>Vendido no mês (pedidos)</span><span>${reais(fat)}</span></div><div><span>Ainda a receber</span><span>${reais(aReceber)}</span></div>
+      <div><span>Média por pedido</span><span>${reais(doMes.length?fat/doMes.length:0)}</span></div>${entradas?`<div><span>Entradas avulsas</span><span>${reais(entradas)}</span></div>`:""}</div>
+    <div class="card"><h3>Mais vendidos</h3>${lst(top).length?tabela(top):`<p class="sub">Sem pedidos neste mês.</p>`}</div>
+    <div class="card"><h3>Essências mais pedidas</h3>${lst(ess).length?tabela(ess):`<p class="sub">—</p>`}</div>
+    ${lst(cup).length?`<div class="card"><h3>Cupons usados</h3>${tabela(cup)}</div>`:""}`;
+}
+
+function finGeral(){
+  const c = contasGerais();
+  const pctDev = c.investido ? Math.min(100, Math.round(c.devolvido/c.investido*100)) : 0;
+  // mês a mês
+  const meses = {};
+  const chave = iso => String(iso).slice(0,7);
+  PEDIDOS.filter(p=>PAGOS.includes(p.status)).forEach(p=>{ const k = chave(new Date(dataVenda(p)).toISOString()); (meses[k] = meses[k]||{v:0,g:0}).v += +p.total||0; });
+  LANC.forEach(l=>{ const k = chave(l.data); meses[k] = meses[k]||{v:0,g:0}; if(l.tipo==="gasto") meses[k].g += +l.valor||0; if(l.tipo==="entrada") meses[k].v += +l.valor||0; });
+  const linhasMes = Object.entries(meses).sort((a,b)=>b[0].localeCompare(a[0]));
+  const socio = q => { const falta = c.direito[q] - c.retirou[q]; return `<tr><td><b>${q}</b></td><td class="n">${reais(c.direito[q])}</td><td class="n">${reais(c.retirou[q])}</td><td class="n" style="color:${falta>0.005?"var(--ok)":"var(--suave)"}"><b>${reais(Math.max(0,falta))}</b></td></tr>`; };
+  return `<div class="kpis"><div class="kpi"><b>${reais(c.investido)}</b><span>investido</span></div><div class="kpi"><b>${reais(c.vendas + c.entradas)}</b><span>já vendemos (recebido)</span></div>
+      <div class="kpi"><b>${reais(c.gastos)}</b><span>gastos</span></div><div class="kpi"><b style="color:${c.lucro<0?"#a3261c":"var(--ok)"}">${reais(c.lucro)}</b><span>lucro até agora</span></div></div>
+    <div class="card"><h3>Dinheiro em caixa</h3><div style="font-size:26px;font-family:Georgia,serif">${reais(c.caixa)}</div>
+      <p class="sub" style="margin:4px 0 0">Investido + vendas − gastos − retiradas. É o que deveria ter na conta da loja agora.</p></div>
+    <div class="card"><h3>Volta do investimento</h3><div class="barra"><i style="width:${pctDev}%"></i></div>
+      <div class="sub">${reais(c.devolvido)} de ${reais(c.investido)} devolvidos ao Matheus (${pctDev}%)${c.investido && pctDev>=100?" · capital todo de volta!":""}</div>
+      <p class="mini" style="margin:8px 0 0">Combinado: enquanto o capital não volta, metade do lucro devolve o investimento e metade é da Jessica. Depois, 60% Jessica e 40% Matheus.${c.fase2?" <b>Vocês já estão na fase 60/40.</b>":""}</p></div>
+    <div class="card"><h3>Divisão do lucro</h3><table class="tab"><tr><th></th><th class="n">Tem direito</th><th class="n">Já retirou</th><th class="n">Pode retirar</th></tr>${socio("Matheus")}${socio("Jessica")}</table>
+      <p class="mini">Do Matheus: ${reais(c.devolvido)} de devolução do capital${c.matheusLucro?` + ${reais(c.matheusLucro)} de lucro`:""}. Ao tirar dinheiro do caixa, lance como Retirada.</p></div>
+    <div class="card"><h3>Mês a mês</h3>${linhasMes.length?`<table class="tab"><tr><th>Mês</th><th class="n">Vendas</th><th class="n">Gastos</th><th class="n">Lucro</th></tr>${linhasMes.map(([k,v])=>`<tr><td>${nomeDoMes(new Date(k+"-15T12:00:00")).replace(/ de /," ")}</td><td class="n">${reais(v.v)}</td><td class="n">${reais(v.g)}</td><td class="n" style="color:${v.v-v.g<0?"#a3261c":"var(--ok)"}"><b>${reais(v.v-v.g)}</b></td></tr>`).join("")}</table>`:`<p class="sub">Sem movimento ainda.</p>`}</div>`;
+}
+
+let tipoLanc = "gasto";
+function finLanc(){
+  const t = TIPOS_L[tipoLanc];
+  const hoje = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  return `<div class="card"><h3>Novo lançamento</h3>
+      <div class="status" style="grid-template-columns:repeat(2,1fr)">${Object.entries(TIPOS_L).map(([id,x])=>`<button data-tl="${id}" class="${id===tipoLanc?"on":""}" style="--cor:${x.cor}">${x.nome}</button>`).join("")}</div>
+      <p class="mini" style="margin:8px 0 0">${t.dica}</p>
+      <div class="linha2"><div><label for="l-valor">Valor (R$)</label><input id="l-valor" type="text" inputmode="decimal" placeholder="0,00"></div>
+        <div><label for="l-data">Data</label><input id="l-data" type="date" value="${hoje}" style="width:100%;padding:9px 10px;border:1px solid var(--linha);border-radius:10px;background:#fffdf9"></div></div>
+      ${tipoLanc==="gasto"?`<label for="l-cat">Categoria</label><select id="l-cat">${CATS.map(c=>`<option>${c}</option>`).join("")}</select>`:""}
+      ${tipoLanc==="investimento"||tipoLanc==="retirada"?`<label for="l-quem">${tipoLanc==="investimento"?"Quem colocou":"Para quem"}</label><select id="l-quem">${SOCIOS.map(q=>`<option>${q}</option>`).join("")}</select>`:""}
+      <label for="l-desc">Descrição</label><input id="l-desc" type="text" placeholder="${tipoLanc==="gasto"?"Ex.: 2 kg de cera de coco":tipoLanc==="investimento"?"Ex.: capital inicial":tipoLanc==="retirada"?"Ex.: devolução do capital":"Ex.: venda na feira"}">
+      <button class="btn cheio" id="l-salvar" style="margin-top:12px">Lançar ${t.nome.toLowerCase()}</button></div>
+    <div class="card"><h3>Lançamentos</h3>${LANC.length ? LANC.map(l=>{ const x = TIPOS_L[l.tipo];
+      return `<div class="item"><div><div class="nm">${esc(l.descricao||x.nome)}</div><div class="sub">${new Date(l.data+"T12:00:00").toLocaleDateString("pt-BR")} · <span style="color:${x.cor};font-weight:600">${x.nome}</span>${l.categoria?` · ${esc(l.categoria)}`:""}${l.quem?` · ${esc(l.quem)}`:""}</div></div>
+        <div style="text-align:right"><div class="preco" style="color:${l.tipo==="gasto"||l.tipo==="retirada"?"#a3261c":"var(--ok)"}"><b>${l.tipo==="gasto"||l.tipo==="retirada"?"− ":"+ "}${reais(l.valor)}</b></div><button class="tirar" data-dl="${l.id}" style="margin:0">Apagar</button></div></div>`; }).join("")
+      : `<p class="sub">Nenhum lançamento ainda. Comece pelo investimento inicial e pelas compras já feitas.</p>`}
+      <p class="mini">As vendas entram sozinhas: todo pedido marcado como Pago (ou depois) conta como venda.</p></div>`;
+}
+function ligarLanc(){
+  document.querySelectorAll("[data-tl]").forEach(b=>b.onclick=()=>{ tipoLanc = b.dataset.tl; telaFinanceiro(); });
+  $("#l-salvar").onclick = async () => { const valor = num($("#l-valor").value);
+    if(!valor || valor<=0){ aviso("Digite o valor"); $("#l-valor").focus(); return; }
+    const l = {tipo:tipoLanc, valor, data:$("#l-data").value, descricao:$("#l-desc").value.trim(), categoria:$("#l-cat")?$("#l-cat").value:"", quem:$("#l-quem")?$("#l-quem").value:""};
+    $("#l-salvar").disabled = true;
+    try { const n = await db.salvarLanc(l); LANC.unshift(n); LANC.sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id); aviso(TIPOS_L[tipoLanc].nome + " lançado"); telaFinanceiro(); }
+    catch(e){ aviso(e.message); $("#l-salvar").disabled = false; } };
+  document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{ const l = LANC.find(x=>x.id==b.dataset.dl);
+    if(!confirm(`Apagar "${l.descricao||TIPOS_L[l.tipo].nome}" de ${reais(l.valor)}?`)) return;
+    try { await db.apagarLanc(l.id); LANC = LANC.filter(x=>x.id!==l.id); telaFinanceiro(); aviso("Apagado"); } catch(e){ aviso(e.message); } });
+}
+
+/* ---------- mural: aprovar depoimentos e comentários ---------- */
+let muralAba = "pendentes";
+const midiaUrl = c => /^(https?:|\/)/.test(c) ? c : SB.url + "/storage/v1/object/public/mural/" + c;
+function telaMural(){
+  const pend = muralAba==="pendentes";
+  const posts = POSTS.filter(p=>!!p.aprovado !== pend), coms = COMENT.filter(c=>!!c.aprovado !== pend);
+  const tituloPost = id => { const p = POSTS.find(x=>x.id===id); return p ? `${p.nome}${p.produto?" · "+p.produto:""}` : "post apagado"; };
+  const midias = p => (p.midias||[]).length ? `<div class="midias">${p.midias.map(m=>/\.(mp4|mov|webm|m4v)$/i.test(m)?`<video src="${esc(midiaUrl(m))}" controls preload="metadata"></video>`:`<a href="${esc(midiaUrl(m))}" target="_blank" rel="noopener"><img src="${esc(midiaUrl(m))}" alt="" loading="lazy"></a>`).join("")}</div>` : "";
+  const botoes = (tab, id, aprovado) => `<div class="botoes">${aprovado
+      ? `<button class="btn borda" data-ap="${tab}|${id}|0">Esconder do site</button>`
+      : `<button class="btn verde" data-ap="${tab}|${id}|1">✓ Aprovar</button>`}<button class="btn borda" data-del="${tab}|${id}" style="color:#a3261c">Apagar</button></div>`;
+  moldura("mural", `<h2 style="margin:0 0 4px">Mural de depoimentos</h2>
+    <p class="sub" style="margin:0 0 10px">O que os clientes mandam pelo site só aparece lá depois que vocês aprovam aqui.</p>
+    <div class="chips"><button class="chip ${pend?"on":""}" data-ma="pendentes">Para aprovar <b>${pendMural()}</b></button><button class="chip ${pend?"":"on"}" data-ma="aprovados">Já no site <b>${POSTS.filter(p=>p.aprovado).length + COMENT.filter(c=>c.aprovado).length}</b></button></div>
+    ${!posts.length && !coms.length ? `<div class="vazio">${pend?"Nada esperando aprovação. 🎉":"Nada aprovado ainda."}</div>` : ""}
+    ${posts.length?`<h3 style="margin:6px 0 8px">Depoimentos</h3>`:""}
+    ${posts.map(p=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(p.nome)}</b><span class="mini">${quando(p.criado_em)}</span></div>
+      ${p.produto?`<div class="mini">Produto: ${esc(p.produto)}</div>`:""}<p style="margin:8px 0;white-space:pre-wrap">${esc(p.texto)}</p>${midias(p)}${botoes("posts", p.id, p.aprovado)}</div>`).join("")}
+    ${coms.length?`<h3 style="margin:14px 0 8px">Comentários</h3>`:""}
+    ${coms.map(c=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.nome)}</b><span class="mini">${quando(c.criado_em)}</span></div>
+      <div class="mini">No depoimento de ${esc(tituloPost(c.post_id))}</div><p style="margin:8px 0;white-space:pre-wrap">${esc(c.texto)}</p>${botoes("comentarios", c.id, c.aprovado)}</div>`).join("")}`);
+  document.querySelectorAll("[data-ma]").forEach(b=>b.onclick=()=>{ muralAba = b.dataset.ma; telaMural(); });
+  const lista = tab => tab==="posts" ? POSTS : COMENT;
+  document.querySelectorAll("[data-ap]").forEach(b=>b.onclick=async()=>{ const [tab,id,sim] = b.dataset.ap.split("|"); b.disabled = true;
+    try { await db.aprovar(tab, id, sim==="1"); lista(tab).find(x=>x.id===id).aprovado = sim==="1"; aviso(sim==="1" ? "Aprovado: já aparece no site" : "Escondido do site"); telaMural(); } catch(e){ aviso(e.message); b.disabled = false; } });
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const [tab,id] = b.dataset.del.split("|");
+    if(!confirm(tab==="posts" ? "Apagar este depoimento (e os comentários dele)? Não dá para desfazer." : "Apagar este comentário? Não dá para desfazer.")) return;
+    try { if(tab==="posts"){ for(const c of COMENT.filter(c=>c.post_id===id)) await db.apagarMural("comentarios", c.id); COMENT = COMENT.filter(c=>c.post_id!==id); }
+      await db.apagarMural(tab, id); if(tab==="posts") POSTS = POSTS.filter(x=>x.id!==id); else COMENT = COMENT.filter(x=>x.id!==id); aviso("Apagado"); telaMural(); } catch(e){ aviso(e.message); } });
 }
 
 /* ---------- rotas ---------- */
@@ -661,14 +801,15 @@ function rota(){
   if(t==="editar") return telaEditar(id);
   if(t==="compras") return telaCompras();
   if(t==="receitas") return telaReceitas();
-  if(t==="resumo") return telaResumo();
+  if(t==="resumo" || t==="financeiro") return telaFinanceiro();
+  if(t==="mural") return telaMural();
   return telaPedidos();
 }
 async function iniciar(){
   try {
     if(!CAT) await carregarCatalogo();
     if(!DEMO && !sessao) return telaLogin();
-    if(!DEMO && !(await db.souEquipe())){ guardarSessao(null); return telaLogin("Este e-mail não tem acesso às comandas."); }
+    if(!DEMO && !(await db.souEquipe())){ guardarSessao(null); return telaLogin("Sem acesso às comandas."); }
     await recarregar();
     window.onhashchange = rota; rota();
   } catch(e){
@@ -681,7 +822,7 @@ document.addEventListener("visibilitychange", async () => { if(document.visibili
 
 /* ---------- modo de teste (?demo) ---------- */
 function demoDb(){
-  const K = "sarom-comandas-demo";
+  const K = "sarom-comandas-demo-2";
   let d; try { d = JSON.parse(localStorage.getItem(K)); } catch(e) {}
   const salvarD = () => localStorage.setItem(K, JSON.stringify(d));
   const agora = Date.now(), h = n => new Date(agora - n*3600e3).toISOString();
@@ -700,7 +841,17 @@ function demoDb(){
         itens:[{id:"mini-vela-natal",nome:"Mini vela de Natal · 20 g",aroma:"Capim-Limão",aroma2:"",qtd:3,preco:20,obs:""}], produtos:60, cupom:"FAMILIASAROM", desconto:0, frete:0, total:60, pago_no_site:false, obs:"", mensagem:""},
       {id:5, criado_em:h(140), status:"entregue", cliente:"Patrícia Rocha", whats:"11 95555-0001", entrega:"entrega", endereco:"Rua Itapaiúna, 300 – CEP 05707-001", km:8.5,
         itens:[{id:"sabonete",nome:"Sabonete 90 g",aroma:"Morango",aroma2:"",qtd:3,preco:9.99,obs:""},{id:"sab-massageador",nome:"Sabonete Massageador",aroma:"Maracujá",aroma2:"",qtd:1,preco:12,obs:""}], produtos:41.97, cupom:"", desconto:0, frete:8.5, total:50.47, pago_no_site:true, obs:"", mensagem:""},
-    ], receitas:[], insumos:[{nome:"Etiqueta SAROM",unidade:"un",estoque:40},{nome:"Saquinho de organza",unidade:"un",estoque:3}]};
+    ], receitas:[], insumos:[{nome:"Etiqueta SAROM",unidade:"un",estoque:40},{nome:"Saquinho de organza",unidade:"un",estoque:3}],
+    lanc:[{id:1,data:"2026-11-01",tipo:"investimento",descricao:"Capital inicial",categoria:"",quem:"Matheus",valor:3000},
+      {id:2,data:"2026-11-02",tipo:"gasto",descricao:"Primeira compra de insumos",categoria:"Insumos",quem:"",valor:962.54},
+      {id:3,data:"2026-11-20",tipo:"gasto",descricao:"Potes de vidro e latinhas",categoria:"Embalagem",quem:"",valor:180},
+      {id:4,data:"2026-12-03",tipo:"gasto",descricao:"Essências de Natal",categoria:"Insumos",quem:"",valor:145.9},
+      {id:5,data:"2026-12-05",tipo:"gasto",descricao:"Gasolina das entregas",categoria:"Entrega / combustível",quem:"",valor:60},
+      {id:6,data:"2026-11-28",tipo:"entrada",descricao:"Vendas para família antes do site",categoria:"",quem:"",valor:420}],
+    posts:[{id:"p1",nome:"Luciana",produto:"Vela aromática · 40 g",texto:"A vela de Frutas Vermelhas perfumou a sala inteira! Já quero a de Chá Branco.",midias:["/img/vela-frutas-vermelhas.jpg"],aprovado:false,criado_em:h(3)},
+      {id:"p2",nome:"Bruno",produto:"Sabonete 90 g",texto:"Comprei de presente pra minha mãe e ela amou o de Morango.",midias:["/img/sabonete-morango.jpg","/img/sabonete-maracuja.jpg"],aprovado:false,criado_em:h(20)},
+      {id:"p3",nome:"Fernanda",produto:"Kit Linha Casa",texto:"Cheiro maravilhoso, entrega rapidinha.",midias:[],aprovado:true,criado_em:h(200)}],
+    coment:[{id:"c1",post_id:"p3",nome:"Rita",texto:"Também amei o difusor!",aprovado:false,criado_em:h(1)}]};
     d.pedidos.forEach(p=>p.atualizado_em=p.criado_em); d.receitas = demoReceitas().map((r,i)=>({id:i+1, ...r})); salvarD(); }
   const fila = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
   return {
@@ -715,6 +866,12 @@ function demoDb(){
     insumos: () => fila(d.insumos),
     salvarInsumo: i => { d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(i); salvarD(); return fila(i); },
     souEquipe: () => Promise.resolve(true),
+    lancamentos: () => fila(d.lanc.slice().sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id)),
+    salvarLanc: l => { const n = {...l, id:Math.max(0,...d.lanc.map(x=>x.id))+1}; d.lanc.push(n); salvarD(); return fila(n); },
+    apagarLanc: id => { d.lanc = d.lanc.filter(l=>l.id!=id); salvarD(); return fila(null); },
+    posts: () => fila(d.posts), comentarios: () => fila(d.coment),
+    aprovar: (tab, id, sim) => { const L = tab==="posts"?d.posts:d.coment; const x = L.find(y=>y.id===id); x.aprovado = sim; salvarD(); return fila(x); },
+    apagarMural: (tab, id) => { if(tab==="posts") d.posts = d.posts.filter(x=>x.id!==id); else d.coment = d.coment.filter(x=>x.id!==id); salvarD(); return fila(null); },
   };
 }
 function demoReceitas(){ return [
