@@ -73,7 +73,8 @@ textarea{min-height:90px;resize:vertical}
 .passo b{min-width:30px;text-align:center}
 .tirar{margin-left:auto;border:0;background:none;color:var(--alerta);font-size:14px}
 .preco{white-space:nowrap}
-.totais div{display:flex;justify-content:space-between;padding:3px 0}
+.totais div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.totais div span:last-child{white-space:nowrap;text-align:right}
 .totais .tot{font-weight:700;font-size:18px;border-top:1px solid var(--linha);margin-top:4px;padding-top:8px}
 .seg{display:flex;border:1px solid var(--linha);border-radius:12px;overflow:hidden}
 .seg label{flex:1;margin:0;text-align:center;padding:9px;color:var(--texto);font-size:15px;cursor:pointer}
@@ -144,7 +145,10 @@ const SB = {
   url: "https://sosdjssgkheytbkucpfe.supabase.co",
   chave: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNvc2Rqc3Nna2hleXRia3VjcGZlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzODQ5ODAsImV4cCI6MjExMDk2MDk4MH0.BjIEkjAG82qvxMoJ2Zbe27v7Ye2C83VQVTrKTS_naMc"
 };
-const PONTO_EQUILIBRIO = 21;   // pedidos por mês para pagar as contas (plano de negócio)
+// Ajustes (editáveis em Financeiro > Geral). Valores iniciais da planilha de custos e do plano de negócio.
+let AJ = {taxa_cartao:0.05, das_mes:86, meta_pedidos:21, margem_minima:0.5};
+const meta = () => +AJ.meta_pedidos || 21;   // pedidos por mês para pagar as contas (ponto de equilíbrio do plano)
+const PAGAMENTOS = [["pix","Pix"],["cartao","Cartão"],["dinheiro","Dinheiro"]];
 
 const STATUS = [
   {id:"novo",       nome:"Novo",          cor:"#6b7a99", acao:"Pedido novo"},
@@ -158,6 +162,7 @@ const STATUS = [
 const ST = id => STATUS.find(s=>s.id===id) || STATUS[0];
 const ABERTOS = ["novo","aguardando","pago","producao","pronto"];
 const A_PRODUZIR = ["novo","aguardando","pago","producao"];   // ainda não ficou pronto: entra na conta de insumos
+const aProduzir = p => A_PRODUZIR.includes(p.status) && !p.entregue_em;   // entregue mas ainda sem pagar: não entra
 
 /* ---------- utilidades ---------- */
 const $ = s => document.querySelector(s);
@@ -194,7 +199,7 @@ async function carregarCatalogo(){
 }
 function nomeProduto(p){ const g = p.tam || ((p.linha||"").match(/\d+ (g|ml)/)||[])[0]; return p.nome + (g && !p.nome.includes(g) ? " · " + g : ""); }
 const itemCat = id => CAT.itens.find(i=>i.id===id);
-const nomeDe = id => (itemCat(id)||{}).nome || CAT.nomesExtras[id] || id;
+const nomeDe = id => (itemCat(id)||{}).nome || CAT.nomesExtras[id] || (id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g," "));
 function familiaEssencia(a){ if(CAT.ESS_VELA.includes(a)) return "vela"; if(CAT.ESS_CASA.includes(a) && !CAT.ESS_SABONETE.includes(a)) return "casa"; return "sabonete"; }
 
 /* ---------- Pix (mesmo padrão do site) ---------- */
@@ -256,6 +261,9 @@ const db = DEMO ? demoDb() : {
   apagarReceita: id => rest(`receitas?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
   insumos: () => rest("insumos?select=*"),
   salvarInsumo: i => rest("insumos?on_conflict=nome", {method:"POST", body:i, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
+  salvarInsumos: l => rest("insumos?on_conflict=nome", {method:"POST", body:l, prefer:"resolution=merge-duplicates,return=representation"}),
+  ajustes: () => rest("ajustes?select=*"),
+  salvarAjuste: (chave, valor) => rest("ajustes?on_conflict=chave", {method:"POST", body:{chave, valor}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   souEquipe: () => rest("equipe?select=email").then(r=>r.length>0),
   lancamentos: () => rest("lancamentos?select=*&order=data.desc,id.desc&limit=2000"),
   salvarLanc: l => rest("lancamentos", {method:"POST", body:semId(l)}).then(x=>x[0]),
@@ -269,7 +277,9 @@ function semId(o){ const c = {...o}; delete c.id; delete c.criado_em; delete c.a
 
 /* ---------- estado ---------- */
 let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [];
-async function recarregar(){ [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios()]); }
+async function recarregar(){ let aj;
+  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[])]);
+  (aj||[]).forEach(a=>{ if(a.valor!=null) AJ[a.chave] = +a.valor; }); }
 const pendMural = () => POSTS.filter(p=>!p.aprovado).length + COMENT.filter(c=>!c.aprovado).length;
 
 /* =========================================================
@@ -448,7 +458,7 @@ const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["compras","🛒
 function moldura(ativa, corpo){
   app().innerHTML = `${DEMO?`<div class="demo">Modo de teste: dados de exemplo, só neste aparelho</div>`:""}
   <div class="fixo"><header class="topo"><div class="marca">SAROM<small>Comandas</small></div>${DEMO?"":`<button class="sair" id="sair">Sair</button>`}</header>
-  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}</a>`).join("")}</nav></div>
+  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}${id==="compras"&&acabando().length?`<span class="badge" style="background:#c2861a">${acabando().length}</span>`:""}</a>`).join("")}</nav></div>
   <main>${corpo}</main>`;
   const s = $("#sair"); if(s) s.onclick = () => { guardarSessao(null); location.hash = ""; iniciar(); };
   scrollTo(0,0);
@@ -513,6 +523,13 @@ function telaPedido(id){
         <div><span>${p.entrega==="retirada"?"Retirada":"Frete"+(p.km?` (${qtdTxt(p.km)} km)`:"")}</span><span>${p.entrega==="retirada"?"—":k.frete?reais(k.frete):"grátis"}</span></div>
         <div class="tot"><span>Total</span><span>${reais(k.total)}</span></div></div>
     </div>
+    ${(()=>{ const m = margemPedido(p); return `<div class="card"><h3>Lucro desta venda</h3><div class="totais">
+      <div><span>Produtos (preço do site)</span><span>${reais(m.bruto)}</span></div>
+      ${m.desconto?`<div><span>Cupom ${esc(p.cupom)}</span><span>− ${reais(m.desconto)}</span></div>`:""}
+      <div><span>Material e embalagem</span><span>− ${reais(m.custo)}</span></div>
+      ${m.taxa?`<div><span>Taxa do cartão (${pctTxt(AJ.taxa_cartao,1)})</span><span>− ${reais(m.taxa)}</span></div>`:""}
+      <div class="tot"><span>Lucro</span><span style="color:${corMargem(m.pct)}">${reais(m.lucro)} <small>(${pctTxt(m.pct)})</small></span></div></div>
+      <p class="mini" style="margin:6px 0 0">Pago no ${esc(nomePag(p.pagamento))}${p.estoque_baixado?" · insumos já baixados do estoque":""}. ${m.semCusto?"⚠ Algum item está sem ficha técnica completa, então o custo pode estar menor que o real. ":""}O frete paga a entrega e não entra. O DAS do MEI (${reais(AJ.das_mes)}/mês) sai no resultado do mês, no Financeiro.</p></div>`; })()}
     <div class="card"><h3>${p.entrega==="retirada"?"Retirada":"Entrega"}</h3><div>${esc(p.endereco||(p.entrega==="retirada"?"Cliente vai retirar.":"Sem endereço anotado."))}</div>${p.obs?`<p class="sub" style="margin:8px 0 0">Obs.: ${esc(p.obs)}</p>`:""}</div>
     <div class="card"><h3>Cobrar no Pix</h3>
       ${p.pago_no_site && !["pago","producao","pronto","entregue"].includes(p.status) ? `<div class="aviso">O cliente disse que ia pagar pelo Pix do site. Confira o comprovante e o app do banco antes de marcar como pago.</div>` : ""}
@@ -541,13 +558,42 @@ async function mudarStatus(p, st, quieto){
   const mud = {status:st};
   if(st==="pago" && !p.pago_em) mud.pago_em = new Date().toISOString();
   if(st==="entregue" && !p.entregue_em) mud.entregue_em = new Date().toISOString();
-  try { const novo = await db.salvarPedido({...p, ...mud}); Object.assign(p, novo); if(!quieto){ aviso("Agora: " + ST(st).nome); telaPedido(p.id); } }
+  try {
+    let est = "";
+    // estoque: baixa os insumos quando o pedido vira pago; devolve se voltar atrás ou for cancelado
+    if(PAGOS.includes(st) && !p.estoque_baixado){ const n = await moverEstoque(p, -1); mud.estoque_baixado = true; if(n) est = " · estoque baixado"; }
+    else if(!PAGOS.includes(st) && p.estoque_baixado){ const n = await moverEstoque(p, +1); mud.estoque_baixado = false; if(n) est = " · insumos voltaram ao estoque"; }
+    const novo = await db.salvarPedido({...p, ...mud}); Object.assign(p, novo);
+    const ac = acabando();
+    if(!quieto){ aviso("Agora: " + ST(st).nome + est + (est && ac.length ? ` · ⚠ acabando: ${ac.slice(0,2).map(i=>i.nome).join(", ")}${ac.length>2?"…":""}` : "")); telaPedido(p.id); } }
   catch(e){ aviso(e.message); }
 }
+// quanto de cada insumo um pedido gasta (mesma conta da lista de compras)
+function consumoPedido(p){
+  const out = {}; const add = (n, q) => { out[n] = (out[n]||0) + q; };
+  const rec = (prod, aromas, qtd, prof) => RECEITAS.filter(r=>r.produto===prod).forEach(r=>{
+    if(r.qtd==null || r.qtd==="") return;
+    if(r.tipo==="produto"){ if(prof < 4) rec(r.ref, [aromas[r.slot-1]||aromas[0]], qtd*(+r.qtd||0), prof+1); return; }
+    const f = perdaDe(prod, r);
+    add(r.tipo==="essencia" ? nomeEssencia(aromas[r.slot-1]||aromas[0], r.ref) : r.ref, qtd*r.qtd*f); });
+  (p.itens||[]).forEach(i=>{ if(i.id) rec(i.id, [i.aroma, i.aroma2], +i.qtd||0, 0); });
+  return out;
+}
+// tira (sinal -1) ou devolve (+1) do estoque só os insumos que vocês controlam (os que estão na lista)
+async function moverEstoque(p, sinal){
+  const lista = Object.entries(consumoPedido(p)).map(([nome,q])=>({i:insumoPorNome(nome), q})).filter(x=>x.i && !/\(média\)/.test(x.i.nome))
+    .map(({i,q})=>({nome:i.nome, unidade:i.unidade, estoque: Math.max(0, Math.round(((+i.estoque||0) + sinal*q)*1000)/1000)}));
+  if(!lista.length) return 0;
+  const r = await db.salvarInsumos(lista);
+  (r||[]).forEach(n=>{ const i = insumoPorNome(n.nome); if(i) Object.assign(i, n); });
+  return lista.length;
+}
+const acabando = () => INSUMOS.filter(i=>i.minimo!=null && i.minimo!=="" && (+i.estoque||0) <= +i.minimo).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+const nomePag = id => ((PAGAMENTOS.find(x=>x[0]===(id||"pix"))||PAGAMENTOS[0])[1]);
 
 /* ---------- novo / editar pedido ---------- */
 let rasc = null;
-const pedidoVazio = () => ({cliente:"", whats:"", entrega:"entrega", endereco:"", km:null, itens:[], cupom:"", frete:0, obs:"", pago_no_site:false, status:"novo", mensagem:""});
+const pedidoVazio = () => ({cliente:"", whats:"", entrega:"entrega", endereco:"", km:null, itens:[], cupom:"", frete:0, obs:"", pago_no_site:false, status:"novo", mensagem:"", pagamento:"pix"});
 function telaEditar(id){
   if(id){ const p = PEDIDOS.find(x=>x.id==id); if(!p){ location.hash="#pedidos"; return; } if(!rasc || rasc.id!=id) rasc = JSON.parse(JSON.stringify(p)); }
   else if(!rasc || rasc.id) rasc = pedidoVazio();
@@ -578,6 +624,7 @@ function telaEditar(id){
       </div></div>
     <div class="card"><h3>Cupom e pagamento</h3>
       <label for="cup">Cupom</label><select id="cup"><option value="">Sem cupom</option>${CAT.CUPONS.map(c=>`<option value="${c.codigo}" ${c.codigo===p.cupom?"selected":""}>${c.codigo} · ${esc(c.texto)}</option>`).join("")}${p.cupom&&!CAT.CUPONS.some(c=>c.codigo===p.cupom)?`<option selected value="${esc(p.cupom)}">${esc(p.cupom)} (não existe mais)</option>`:""}</select>
+      <label for="pag">Forma de pagamento</label><select id="pag">${PAGAMENTOS.map(([v,n])=>`<option value="${v}" ${v===(p.pagamento||"pix")?"selected":""}>${n}${v==="cartao"?` (taxa de ${pctTxt(AJ.taxa_cartao,1)})`:""}</option>`).join("")}</select>
       <label style="display:flex;gap:8px;align-items:center;color:var(--texto);margin-top:12px"><input type="checkbox" id="psite" ${p.pago_no_site?"checked":""}> Cliente disse que pagou pelo Pix do site</label>
       <label for="obs">Observações</label><textarea id="obs" style="min-height:60px" placeholder="Ex.: embalagem de presente, entregar depois das 18h">${esc(p.obs)}</textarea></div>
     <div class="card totais" id="tot">${totaisHtml(p,k)}</div>
@@ -605,7 +652,7 @@ function totaisHtml(p,k){ return `<div><span>Produtos</span><span>${reais(k.soma
   <div class="tot"><span>Total</span><span>${reais(k.total)}</span></div>`; }
 function lerCampos(){ const p = rasc;
   p.cliente = $("#cli").value; p.whats = $("#wpp").value; p.endereco = $("#end").value; p.obs = $("#obs").value;
-  p.frete = num($("#frete").value) || 0; p.cupom = $("#cup").value; p.pago_no_site = $("#psite").checked;
+  p.frete = num($("#frete").value) || 0; p.cupom = $("#cup").value; p.pago_no_site = $("#psite").checked; p.pagamento = $("#pag").value;
   p.entrega = document.querySelector("input[name=ent]:checked").value;
   if($("#msg")) p.mensagem = $("#msg").value; }
 function ligarEditar(id){
@@ -653,14 +700,19 @@ function ligarEditar(id){
   }
   $("#salvar").onclick = async () => { lerCampos(); const p = rasc;
     if(p.itens.some(i=>!itemCat(i.id)) && !confirm("Tem item sem produto escolhido (ele não entra na lista de compras). Salvar assim mesmo?")) return;
-    p.itens = p.itens.map(({revisar, aromaLido, lido, ...i})=>i);
+    p.itens = p.itens.map(({revisar, aromaLido, lido, ...i})=>{ const c = itemCat(i.id) ? custoProduto(i.id, [i.aroma, i.aroma2]).custo : null; return {...i, custo:c}; });
     if(!p.itens.length){ aviso("Coloque pelo menos um item"); return; }
     if(!p.cliente.trim()){ aviso("Coloque o nome do cliente"); $("#cli").focus(); return; }
     const k = calcular(p);
     const dados = {id:p.id, cliente:p.cliente.trim(), whats:p.whats.trim(), entrega:p.entrega, endereco:p.entrega==="retirada"?"":p.endereco.trim(), km:p.km, itens:p.itens,
-      produtos:k.soma, cupom:p.cupom, desconto:k.desconto, frete:k.frete, total:k.total, pago_no_site:p.pago_no_site, obs:p.obs.trim(), mensagem:p.mensagem||"", status:p.status||"novo"};
+      custo: Math.round(p.itens.reduce((s,i)=>s+(i.custo||0)*(+i.qtd||0),0)*100)/100,
+      produtos:k.soma, cupom:p.cupom, desconto:k.desconto, frete:k.frete, total:k.total, pago_no_site:p.pago_no_site, pagamento:p.pagamento||"pix", obs:p.obs.trim(), mensagem:p.mensagem||"", status:p.status||"novo"};
     $("#salvar").disabled = true;
-    try { const novo = await db.salvarPedido(dados);
+    try {
+      // pedido já pago e editado: devolve o consumo antigo e baixa o novo
+      const antigo = p.id && PEDIDOS.find(x=>x.id===p.id);
+      if(antigo && antigo.estoque_baixado){ await moverEstoque(antigo, +1); await moverEstoque(dados, -1); }
+      const novo = await db.salvarPedido(dados);
       if(p.id){ Object.assign(PEDIDOS.find(x=>x.id===p.id), novo); } else PEDIDOS.unshift(novo);
       rasc = null; aviso(p.id ? "Pedido atualizado" : `Pedido nº ${novo.id} salvo`); location.hash = "#pedido/" + novo.id;
     } catch(e){ aviso(e.message); $("#salvar").disabled = false; } };
@@ -676,15 +728,16 @@ function explodir(){
     linhas.forEach(r=>{
       if(r.tipo==="produto"){ if(prof < 4) rec(r.ref, [aromas[r.slot-1]||aromas[0]], qtd*(+r.qtd||0), prof+1); return; }
       if(r.qtd==null || r.qtd===""){ faltaReceita.add(`${nomeDe(prod)}: quanto de ${r.tipo==="essencia"?"essência":r.ref}`); return; }
-      if(r.tipo==="essencia"){ const a = aromas[r.slot-1] || aromas[0]; add(`Essência ${a || "(sem essência escolhida)"} · ${r.ref}`, qtd*r.qtd, r.unidade); }
-      else add(r.ref, qtd*r.qtd, r.unidade);
+      const fator = perdaDe(prod, r);
+      if(r.tipo==="essencia"){ const a = aromas[r.slot-1] || aromas[0]; add(`Essência ${a || "(sem essência escolhida)"} · ${r.ref}`, qtd*r.qtd*fator, r.unidade); }
+      else add(r.ref, qtd*r.qtd*fator, r.unidade);
     });
   };
-  PEDIDOS.filter(p=>A_PRODUZIR.includes(p.status)).forEach(p=>p.itens.forEach(i=>{
+  PEDIDOS.filter(aProduzir).forEach(p=>p.itens.forEach(i=>{
     const chave = i.nome + "|" + [i.aroma,i.aroma2].filter(Boolean).join(" · ");
     produzir[chave] = produzir[chave] || {nome:i.nome, aroma:[i.aroma,i.aroma2].filter(Boolean).join(" · "), qtd:0}; produzir[chave].qtd += +i.qtd||0;
     if(!i.id){ semProduto.add(i.nome); return; }
-    rec(i.id, [i.aroma, i.aroma2], +i.qtd||0, 0);
+    if(!p.estoque_baixado) rec(i.id, [i.aroma, i.aroma2], +i.qtd||0, 0);   // pago = insumos já saíram do estoque
   }));
   return {precisa:Object.values(precisa).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")), faltaReceita:[...faltaReceita], semProduto:[...semProduto],
     produzir:Object.values(produzir).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")||a.aroma.localeCompare(b.aroma,"pt-BR"))};
@@ -694,10 +747,11 @@ function telaCompras(){
   const e = explodir();
   const est = n => +(INSUMOS.find(i=>i.nome===n)||{}).estoque || 0;
   const linhas = e.precisa.map(x=>({...x, est:est(x.nome), comprar:Math.max(0, x.qtd - est(x.nome))})).filter(x=>!soFalta || x.comprar>0);
-  const nPed = PEDIDOS.filter(p=>A_PRODUZIR.includes(p.status)).length;
+  const nPed = PEDIDOS.filter(aProduzir).length;
   moldura("compras", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0 0 4px">Produzir e comprar</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">🧪 Receitas</a></div>
     <p class="sub" style="margin:0 0 12px">Soma dos ${nPed} pedidos que ainda não ficaram prontos (novos, aguardando Pix, pagos e em produção).</p>
     ${e.faltaReceita.length ? `<div class="aviso"><b>A conta de insumos está incompleta.</b> Falta preencher na aba <a href="#receitas">Receitas</a>:<br>${e.faltaReceita.slice(0,6).map(esc).join("<br>")}${e.faltaReceita.length>6?`<br>e mais ${e.faltaReceita.length-6}…`:""}</div>` : ""}
+    ${acabando().length ? `<div class="aviso" style="background:#fdecea;border-color:#f1b5ae"><b>⚠ Estoque acabando:</b> ${acabando().map(i=>`${esc(i.nome)} (${qtdTxt(+i.estoque||0)} ${esc(i.unidade)})`).join(", ")}. <a href="#receitas" onclick="recAba='estoque'">Ver estoque</a></div>` : ""}
     ${e.semProduto.length ? `<div class="aviso">Itens que não entram na conta (produto não reconhecido): ${e.semProduto.map(esc).join(", ")}</div>` : ""}
     <div class="card"><h3>O que produzir</h3>
       ${e.produzir.length ? `<table class="tab"><tr><th>Produto</th><th>Essência</th><th class="n">Qtd</th></tr>${e.produzir.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.aroma||"—")}</td><td class="n"><b>${x.qtd}</b></td></tr>`).join("")}</table>` : `<p class="sub">Nada para produzir agora.</p>`}</div>
@@ -707,7 +761,7 @@ function telaCompras(){
         ${linhas.map((x,n)=>`<tr class="${x.comprar>0?"falta":"ok"}"><td>${esc(x.nome)}</td><td class="n">${qtdTxt(x.qtd)} ${esc(x.un)}</td>
           <td class="n"><input type="text" inputmode="decimal" data-est="${esc(x.nome)}" data-un="${esc(x.un)}" value="${x.est?qtdTxt(x.est):""}" placeholder="0" aria-label="Estoque de ${esc(x.nome)}"></td>
           <td class="n comprar">${x.comprar>0?qtdTxt(x.comprar)+" "+esc(x.un):"✓"}</td></tr>`).join("")}</table>
-        <p class="mini">Em "Tenho", anote o que já tem em casa. A coluna Comprar desconta sozinha.</p>
+        <p class="mini">Em "Tenho", anote o que já tem em casa. A coluna Comprar desconta sozinha. Quando um pedido vira Pago, os insumos dele saem do estoque sozinhos (e saem desta conta).</p>
         <div class="botoes"><button class="btn" id="copiar-lista">Copiar lista de compras</button></div>`
       : `<p class="sub">${e.precisa.length?"Tudo certo: não falta comprar nada.":"Sem insumos para calcular ainda."}</p>`}</div>`);
   const sf = $("#sofalta"); if(sf) sf.onchange = () => { soFalta = sf.checked; telaCompras(); };
@@ -717,35 +771,141 @@ function telaCompras(){
     copiar(`*Compras SAROM* (${new Date().toLocaleDateString("pt-BR")})\n\n` + (it.length ? it.map(x=>`• ${x.nome}: ${qtdTxt(x.c)} ${x.un}`).join("\n") : "Nada a comprar."), "Lista copiada"); };
 }
 
-/* ---------- receitas ---------- */
+/* ---------- custos (fichas técnicas) ---------- */
+const UNIDADES = ["g","ml","un","gota","m","folha","kg","L"];
+const insumoPorNome = n => INSUMOS.find(i=>i.nome===n);
+function custoInsumo(nome){
+  const i = insumoPorNome(nome); if(i && i.custo!=null && i.custo!=="") return +i.custo;
+  const m = nome.match(/^Essência .* · (\w+)$/); if(m){ const med = insumoPorNome(`Essência (média) · ${m[1]}`); if(med && med.custo!=null) return +med.custo; }
+  return null;
+}
+// perda no processo (respingo, sobra no béquer), como na planilha: 5% nas velas e nos líquidos da Linha Casa; sabonete sem perda
+const PERDA_PROCESSO = {vela:0.05, casa:0.05, sabonete:0};
+const perdaDe = (prod, r) => { if(!["g","ml"].includes(r.unidade)) return 1; const e = RECEITAS.find(x=>x.produto===prod && x.tipo==="essencia"); return 1 + (e ? (PERDA_PROCESSO[e.ref]||0) : 0); };
+const nomeEssencia = (a, fam) => `Essência ${a || "(média)"} · ${fam}`;
+// custo de 1 unidade do produto (material + embalagem), com as essências escolhidas
+function custoProduto(prod, aromas=[], prof=0){
+  const linhas = RECEITAS.filter(r=>r.produto===prod); let total = 0; const falta = [];
+  if(!linhas.length) return {custo:null, falta:[nomeDe(prod)+": sem receita"]};
+  for(const r of linhas){
+    if(r.qtd==null || r.qtd===""){ falta.push(`${nomeDe(prod)}: quantidade de ${r.tipo==="essencia"?"essência":r.ref}`); continue; }
+    if(r.tipo==="produto"){ if(prof>4) continue; const c = custoProduto(r.ref, [aromas[r.slot-1]||aromas[0]], prof+1); total += (c.custo||0)*r.qtd; falta.push(...c.falta); continue; }
+    const nome = r.tipo==="essencia" ? nomeEssencia(aromas[r.slot-1]||aromas[0], r.ref) : r.ref;
+    const cu = custoInsumo(nome); if(cu==null){ falta.push(`custo de ${nome}`); continue; }
+    total += cu * r.qtd * perdaDe(prod, r);
+  }
+  return {custo: Math.round(total*100)/100, falta};
+}
+const custoItem = i => i.custo!=null ? +i.custo : (itemCat(i.id) ? custoProduto(i.id, [i.aroma, i.aroma2]).custo : null);
+function margemPedido(p){
+  const k = calcular(p);
+  const custos = p.itens.map(i=>{ const c = custoItem(i); return c==null ? null : c*(+i.qtd||0); });
+  const semCusto = custos.some(c=>c==null);
+  const custo = custos.reduce((s,c)=>s+(c||0),0);
+  const taxa = p.pagamento==="cartao" ? Math.round(k.total*(+AJ.taxa_cartao||0)*100)/100 : 0;
+  const lucro = Math.round((k.produtos - custo - taxa)*100)/100;
+  return {bruto:k.soma, desconto:k.desconto, receita:k.produtos, custo:Math.round(custo*100)/100, taxa, lucro, pct: k.produtos ? lucro/k.produtos : 0, semCusto};
+}
+const pctTxt = (v, casas=0) => (v*100).toLocaleString("pt-BR",{maximumFractionDigits:casas}) + "%";
+// produtos do site cuja margem (sobre material) ficou abaixo do mínimo, com a essência média
+function margensBaixas(){
+  const min = +AJ.margem_minima || 0;
+  return CAT.itens.filter(it=>it.preco && RECEITAS.some(r=>r.produto===it.id)).map(it=>{ const c = custoProduto(it.id).custo; return {it, c, mg: c==null ? null : (it.preco - c)/it.preco}; })
+    .filter(x=>x.mg!=null && x.mg < min).sort((a,b)=>a.mg-b.mg);
+}
+const avisoMargem = () => { const b = margensBaixas(); return b.length ? `<div class="aviso" style="background:#fdecea;border-color:#f1b5ae"><b>⚠ Margem abaixo de ${pctTxt(AJ.margem_minima)}:</b> ${b.map(x=>`${esc(x.it.nome)} (${pctTxt(x.mg)}, custo ${reais(x.c)} para preço ${reais(x.it.preco)})`).join("; ")}. Algum insumo ficou mais caro: vale rever o preço ou a ficha.</div>` : ""; };
+const corMargem = v => v>=0.5 ? "var(--ok)" : v>=0.3 ? "#b07d12" : "#a3261c";
+
+/* ---------- receitas e custos dos insumos ---------- */
+let recAba = "receitas";
 function telaReceitas(){
-  const ordem = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto)])];
+  const abas = `<div class="chips"><button class="chip ${recAba==="receitas"?"on":""}" data-ra="receitas">Fichas técnicas</button><button class="chip ${recAba==="insumos"?"on":""}" data-ra="insumos">Custos <b>${INSUMOS.length}</b></button><button class="chip ${recAba==="estoque"?"on":""}" data-ra="estoque">Estoque${acabando().length?` <b style="background:#c2861a;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px">${acabando().length}</b>`:""}</button></div>`;
+  if(recAba==="insumos") return telaCustosInsumos(abas);
+  if(recAba==="estoque") return telaEstoque(abas);
+  const ordem = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto), ...NOVAS_FICHAS])];
   const vazias = RECEITAS.filter(r=>r.tipo!=="produto" && (r.qtd==null || r.qtd==="")).length;
-  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>
-    <p class="sub" style="margin:0 0 12px">Quanto cada produto gasta. É daqui que sai a lista de compras. Os campos em laranja ainda estão vazios${vazias?` (${vazias})`:""}.</p>
-    ${ordem.map(id=>{ const ls = RECEITAS.filter(r=>r.produto===id);
-      return `<div class="card"><h3>${esc(nomeDe(id))}</h3>
+  const linhaCusto = r => { if(r.qtd==null||r.qtd==="") return ""; if(r.tipo==="produto"){ const c = custoProduto(r.ref).custo; return c==null?"":reais(c*r.qtd); }
+    const cu = custoInsumo(r.tipo==="essencia" ? nomeEssencia("", r.ref) : r.ref); return cu==null ? `<span style="color:var(--alerta)">sem custo</span>` : reais(cu*r.qtd*perdaDe(r.produto, r)); };
+  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+    <p class="sub" style="margin:0 0 12px">A ficha técnica de cada produto: quanto gasta de cada insumo. Daqui saem a lista de compras e o custo (e a margem) de cada venda. Velas e Linha Casa já somam 5% de perda no processo, como na planilha.${vazias?` Campos em laranja ainda estão vazios (${vazias}).`:""}</p>
+    ${avisoMargem()}
+    ${ordem.map(id=>{ const ls = RECEITAS.filter(r=>r.produto===id), it = itemCat(id), c = custoProduto(id);
+      const preco = it && it.preco, mg = preco && c.custo!=null ? (preco - c.custo)/preco : null;
+      return `<div class="card"><h3 style="margin-bottom:2px">${esc(nomeDe(id))}</h3>
+      ${ls.length ? `<div class="mini" style="margin-bottom:6px">Custo <b>${c.custo!=null?reais(c.custo):"—"}</b>${preco?` · preço ${reais(preco)} · lucro <b style="color:${mg!=null?corMargem(mg):"inherit"}">${c.custo!=null?reais(preco-c.custo)+" ("+pctTxt(mg)+")":"—"}</b>`:""}${c.falta.length?` · <span style="color:var(--alerta)">${c.falta.length} pendência(s)</span>`:""}</div>`:""}
       ${ls.length ? ls.map(r=>`<div class="rec ${r.tipo!=="produto"&&(r.qtd==null||r.qtd==="")?"vaz":""}">
-        <div class="nm">${r.tipo==="produto"?esc(nomeDe(r.ref)):r.tipo==="essencia"?`Essência escolhida <small>essência de ${esc(r.ref)}${r.slot===2?" (2ª essência do kit)":""}</small>`:esc(r.ref)}${r.tipo==="produto"?`<small>produto${r.slot===2?" · usa a 2ª essência":""}</small>`:""}</div>
+        <div class="nm">${r.tipo==="produto"?esc(nomeDe(r.ref)):r.tipo==="essencia"?`Essência escolhida`:esc(r.ref)}<small>${r.tipo==="produto"?`produto${r.slot===2?" · usa a 2ª essência":""}`:r.tipo==="essencia"?`essência de ${esc(r.ref)}${r.slot===2?" (2ª essência)":""}`:""}${r.tipo==="produto"?"":" "}${linhaCusto(r)?` · ${linhaCusto(r)}`:""}</small></div>
         <input type="text" inputmode="decimal" data-r="${r.id}" value="${r.qtd==null?"":qtdTxt(r.qtd)}" placeholder="?" aria-label="Quantidade">
-        <select data-un="${r.id}" aria-label="Unidade">${["g","ml","un","kg","L","m"].map(u=>`<option ${u===r.unidade?"selected":""}>${u}</option>`).join("")}</select>
+        <select data-un="${r.id}" aria-label="Unidade">${UNIDADES.map(u=>`<option ${u===r.unidade?"selected":""}>${u}</option>`).join("")}</select>
         <button data-del="${r.id}" aria-label="Tirar">×</button></div>`).join("") : `<p class="sub">Sem receita ainda.</p>`}
       <details style="margin-top:8px"><summary class="mini" style="cursor:pointer">＋ Adicionar insumo</summary>
-        <div class="linha2" style="margin-top:6px"><select data-nt="${id}"><option value="insumo">Insumo</option><option value="essencia">Essência escolhida</option><option value="produto">Outro produto</option></select>
+        <div class="linha2" style="margin-top:6px"><select data-nt="${id}"><option value="insumo">Insumo</option><option value="essencia">Essência escolhida</option><option value="produto">Outro produto / componente</option></select>
         <input type="text" data-nn="${id}" placeholder="Nome (ex.: Etiqueta)" list="lst-insumos"></div>
-        <div class="linha2" style="margin-top:6px"><input type="text" inputmode="decimal" data-nq="${id}" placeholder="Quantidade"><select data-nu="${id}">${["g","ml","un","kg","L","m"].map(u=>`<option>${u}</option>`).join("")}</select></div>
+        <div class="linha2" style="margin-top:6px"><input type="text" inputmode="decimal" data-nq="${id}" placeholder="Quantidade"><select data-nu="${id}">${UNIDADES.map(u=>`<option>${u}</option>`).join("")}</select></div>
         <button class="btn claro cheio" style="margin-top:6px" data-nadd="${id}">Adicionar</button></details></div>`; }).join("")}
-    <datalist id="lst-insumos">${[...new Set(RECEITAS.filter(r=>r.tipo==="insumo").map(r=>r.ref))].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`);
-  const salvar = async (r, mud) => { try { const n = await db.salvarReceita({...r, ...mud}); Object.assign(r, n); aviso("Salvo"); } catch(e){ aviso(e.message); } };
-  document.querySelectorAll("[data-r]").forEach(inp=>inp.onchange=async()=>{ const r = RECEITAS.find(x=>x.id==inp.dataset.r); await salvar(r, {qtd: inp.value.trim()===""?null:num(inp.value)}); inp.closest(".rec").classList.toggle("vaz", r.tipo!=="produto" && r.qtd==null); });
+    <div class="card"><h3>Nova ficha (componente)</h3><p class="mini" style="margin:0 0 6px">Para partes usadas dentro de outros produtos, como o mini sabonete dos kits. Produto novo do site aparece aqui sozinho.</p>
+      <div style="display:flex;gap:8px"><input type="text" id="nova-ficha" placeholder="Ex.: Mini vela de 10 g"><button class="btn" id="nova-ficha-ok">Criar</button></div></div>
+    <datalist id="lst-insumos">${[...new Set([...INSUMOS.map(i=>i.nome).filter(n=>!/^Essência /.test(n)), ...RECEITAS.filter(r=>r.tipo==="insumo").map(r=>r.ref)])].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`);
+  ligarAbasRec();
+  const salvar = async (r, mud) => { try { const n = await db.salvarReceita({...r, ...mud}); Object.assign(r, n); aviso("Salvo"); telaReceitasMantendo(); } catch(e){ aviso(e.message); } };
+  document.querySelectorAll("[data-r]").forEach(inp=>inp.onchange=async()=>{ const r = RECEITAS.find(x=>x.id==inp.dataset.r); await salvar(r, {qtd: inp.value.trim()===""?null:num(inp.value)}); });
   document.querySelectorAll("[data-un]").forEach(s=>s.onchange=()=>salvar(RECEITAS.find(x=>x.id==s.dataset.un), {unidade:s.value}));
-  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ if(!confirm("Tirar este insumo da receita?")) return; try { await db.apagarReceita(+b.dataset.del); RECEITAS = RECEITAS.filter(r=>r.id!=b.dataset.del); telaReceitas(); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ if(!confirm("Tirar este insumo da receita?")) return; try { await db.apagarReceita(+b.dataset.del); RECEITAS = RECEITAS.filter(r=>r.id!=b.dataset.del); telaReceitasMantendo(); } catch(e){ aviso(e.message); } });
   document.querySelectorAll("[data-nadd]").forEach(b=>b.onclick=async()=>{ const id = b.dataset.nadd; const tipo = $(`[data-nt="${id}"]`).value;
     let ref = $(`[data-nn="${id}"]`).value.trim(); const qtd = num($(`[data-nq="${id}"]`).value); const un = $(`[data-nu="${id}"]`).value;
-    if(tipo==="essencia") ref = ref || familiaEssencia((itemCat(id)||{aromas:[]}).aromas[0]);
-    if(tipo==="produto"){ const achado = acharProduto(ref) || (ref.toLowerCase().includes("mini sabonete")?"mini-sabonete":null); if(!achado){ aviso("Não achei esse produto"); return; } ref = achado; }
+    if(tipo==="essencia") ref = ["sabonete","vela","casa"].includes(norm(ref)) ? norm(ref) : familiaEssencia((itemCat(id)||{aromas:[]}).aromas[0]);
+    if(tipo==="produto"){ const fichas = [...new Set(RECEITAS.map(r=>r.produto))]; const achado = acharProduto(ref) || fichas.find(f=>norm(nomeDe(f))===norm(ref) || f===ref); if(!achado){ aviso("Não achei esse produto ou componente"); return; } ref = achado; }
     if(!ref){ aviso("Escreva o nome do insumo"); return; }
-    try { const n = await db.salvarReceita({produto:id, tipo, ref, qtd, unidade:un, slot:1}); RECEITAS.push(n); telaReceitas(); aviso("Adicionado"); } catch(e){ aviso(e.message); } });
+    try { const n = await db.salvarReceita({produto:id, tipo, ref, qtd, unidade:un, slot:1}); RECEITAS.push(n); telaReceitasMantendo(); aviso("Adicionado"); } catch(e){ aviso(e.message); } });
+  $("#nova-ficha-ok").onclick = () => { const nome = $("#nova-ficha").value.trim(); if(!nome) return;
+    const id = norm(nome).replace(/ /g,"-"); CAT.nomesExtras[id] = nome; NOVAS_FICHAS.add(id);
+    telaReceitas(); const d = document.querySelector(`[data-nadd="${id}"]`); if(d){ d.closest("details").open = true; d.closest(".card").scrollIntoView({block:"center"}); } aviso("Ficha criada: adicione os insumos"); };
+}
+const NOVAS_FICHAS = new Set();
+function telaReceitasMantendo(){ const y = scrollY; const abertos = [...document.querySelectorAll("details[open] [data-nadd]")].map(b=>b.dataset.nadd); telaReceitas(); abertos.forEach(id=>{ const d = document.querySelector(`[data-nadd="${id}"]`); if(d) d.closest("details").open = true; }); scrollTo(0,y); }
+function ligarAbasRec(){ document.querySelectorAll("[data-ra]").forEach(b=>b.onclick=()=>{ recAba = b.dataset.ra; telaReceitas(); }); }
+
+function telaCustosInsumos(abas){
+  const usados = new Set(RECEITAS.filter(r=>r.tipo==="insumo").map(r=>r.ref));
+  const lista = INSUMOS.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+  const semCusto = [...usados].filter(n=>custoInsumo(n)==null);
+  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+    <p class="sub" style="margin:0 0 12px">Quanto custa cada unidade de insumo (média do que vocês pagaram). Mudou o preço numa compra nova? Atualize aqui e o custo de todos os produtos muda junto.</p>
+    ${semCusto.length?`<div class="aviso">Sem custo cadastrado: ${semCusto.map(esc).join(", ")}</div>`:""}
+    ${avisoMargem()}
+    <div class="card"><table class="tab"><tr><th>Insumo</th><th class="n">R$ por unid.</th><th></th></tr>
+      ${lista.map(i=>`<tr><td>${esc(i.nome)}${usados.has(i.nome)||/^Essência/.test(i.nome)?"":` <span class="mini">(não usado)</span>`}</td>
+        <td class="n"><input type="text" inputmode="decimal" data-cu="${esc(i.nome)}" value="${i.custo==null?"":String(+(+i.custo).toFixed(4)).replace(".",",")}" placeholder="?" style="width:86px"></td>
+        <td class="mini">/${esc(i.unidade)}</td></tr>`).join("")}</table>
+      <p class="mini">Essências: "Essência (média) · sabonete/vela/casa" vale para toda essência que não tem custo próprio. Para dar custo a uma essência específica, adicione "Essência Lavanda · vela", por exemplo.</p></div>
+    <div class="card"><h3>Novo insumo</h3>
+      <input type="text" id="ni-nome" placeholder="Nome (ex.: Fita de cetim)">
+      <div class="linha2" style="margin-top:6px"><input type="text" inputmode="decimal" id="ni-custo" placeholder="R$ por unidade"><select id="ni-un">${UNIDADES.map(u=>`<option>${u}</option>`).join("")}</select></div>
+      <p class="mini" style="margin:6px 0 0">Dica: R$ por unidade = valor pago ÷ quantidade (ex.: R$ 75 por 2.000 g de cera = 0,0375 por g).</p>
+      <button class="btn cheio" id="ni-ok" style="margin-top:8px">Adicionar insumo</button></div>`);
+  ligarAbasRec();
+  const salvarI = async (i) => { try { const antes = new Set(margensBaixas().map(x=>x.it.id)); const n = await db.salvarInsumo(i); INSUMOS = INSUMOS.filter(x=>x.nome!==n.nome).concat(n);
+      const novos = margensBaixas().filter(x=>!antes.has(x.it.id)); aviso(novos.length ? `⚠ Margem caiu abaixo de ${pctTxt(AJ.margem_minima)}: ${novos.map(x=>x.it.nome).join(", ")}` : "Custo salvo"); } catch(e){ aviso(e.message); } };
+  document.querySelectorAll("[data-cu]").forEach(inp=>inp.onchange=()=>{ const i = insumoPorNome(inp.dataset.cu); salvarI({nome:i.nome, unidade:i.unidade, custo: inp.value.trim()===""?null:num(inp.value)}); });
+  $("#ni-ok").onclick = async () => { const nome = $("#ni-nome").value.trim(); if(!nome){ aviso("Escreva o nome"); return; }
+    const ex = insumoPorNome(nome); await salvarI({nome, unidade:$("#ni-un").value, estoque: ex ? +ex.estoque||0 : 0, custo:num($("#ni-custo").value)}); telaReceitas(); };
+}
+
+function telaEstoque(abas){
+  const lista = INSUMOS.filter(i=>!/\(média\)/.test(i.nome)).sort((a,b)=>{ const fa = acabando().includes(a), fb = acabando().includes(b); return (fb-fa) || a.nome.localeCompare(b.nome,"pt-BR"); });
+  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+    <p class="sub" style="margin:0 0 12px">Quanto tem de cada insumo em casa. Quando um pedido vira <b>Pago</b>, o que ele gasta sai daqui sozinho (e volta se o pedido for cancelado). Em "Avisar com", coloque a quantidade em que vocês querem ser avisados para comprar.</p>
+    ${acabando().length?`<div class="aviso" style="background:#fdecea;border-color:#f1b5ae"><b>⚠ Acabando:</b> ${acabando().map(i=>esc(i.nome)).join(", ")}</div>`:""}
+    <div class="card"><table class="tab"><tr><th>Insumo</th><th class="n">Tenho</th><th class="n">Avisar com</th></tr>
+      ${lista.map(i=>`<tr class="${acabando().includes(i)?"falta":""}"><td>${esc(i.nome)} <span class="mini">${esc(i.unidade)}</span></td>
+        <td class="n"><input type="text" inputmode="decimal" data-ee="${esc(i.nome)}" value="${+i.estoque?qtdTxt(+i.estoque):""}" placeholder="0" style="width:70px"></td>
+        <td class="n"><input type="text" inputmode="decimal" data-em="${esc(i.nome)}" value="${i.minimo==null||i.minimo===""?"":qtdTxt(+i.minimo)}" placeholder="—" style="width:70px"></td></tr>`).join("")}</table>
+      <p class="mini">Só os insumos desta lista são controlados. Para controlar uma essência específica, crie em Custos, por exemplo "Essência Lavanda · vela".</p></div>`);
+  ligarAbasRec();
+  const salvar = async (nome, campo, inp) => { const i = insumoPorNome(nome); const v = inp.value.trim()==="" ? (campo==="estoque"?0:null) : num(inp.value);
+    try { const n = await db.salvarInsumo({nome:i.nome, unidade:i.unidade, [campo]:v}); Object.assign(i, n); aviso("Salvo"); const y = scrollY; telaReceitas(); scrollTo(0,y); } catch(e){ aviso(e.message); } };
+  document.querySelectorAll("[data-ee]").forEach(inp=>inp.onchange=()=>salvar(inp.dataset.ee, "estoque", inp));
+  document.querySelectorAll("[data-em]").forEach(inp=>inp.onchange=()=>salvar(inp.dataset.em, "minimo", inp));
 }
 
 /* ---------- financeiro (resumo do mês + geral + lançamentos) ---------- */
@@ -783,6 +943,9 @@ function telaFinanceiro(){
   document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>{ finAba = b.dataset.aba; telaFinanceiro(); });
   if(finAba==="mes"){ $("#m-ant").onclick = () => { mesRef.setMonth(mesRef.getMonth()-1); telaFinanceiro(); }; $("#m-prox").onclick = () => { mesRef.setMonth(mesRef.getMonth()+1); telaFinanceiro(); }; }
   if(finAba==="lanc") ligarLanc();
+  const salvarAj = async (chave, valor) => { if(!(valor>=0)){ aviso("Valor inválido"); return; } try { await db.salvarAjuste(chave, valor); AJ[chave] = valor; aviso("Salvo"); const y = scrollY; telaFinanceiro(); scrollTo(0,y); } catch(e){ aviso(e.message); } };
+  document.querySelectorAll("[data-aj]").forEach(inp=>inp.onchange=()=>{ const v = num(inp.value); salvarAj(inp.dataset.aj, inp.dataset.pct ? v/100 : v); });
+  const mo = $("#meta-ok"); if(mo) mo.onclick = () => salvarAj("meta_pedidos", Math.round(num($("#meta-in").value)));
 }
 
 function finMes(){
@@ -793,22 +956,57 @@ function finMes(){
   const aReceber = doMes.filter(p=>!PAGOS.includes(p.status)).reduce((s,p)=>s+(+p.total||0),0);
   const gastos = somaL("gasto", l=>noMes(l.data, ini, fim)), entradas = somaL("entrada", l=>noMes(l.data, ini, fim));
   const lucro = rec + entradas - gastos;
-  const pct = Math.min(100, Math.round(doMes.length/PONTO_EQUILIBRIO*100));
-  const top = {}; doMes.forEach(p=>p.itens.forEach(i=>{ top[i.nome] = (top[i.nome]||0) + (+i.qtd||0); }));
+  const pct = Math.min(100, Math.round(doMes.length/meta()*100));
+  // ranking: unidades e lucro por produto (o desconto do cupom e a taxa são divididos entre os itens do pedido)
+  const rank = {};
+  doMes.forEach(p=>{ const k = calcular(p), m = margemPedido(p), share = k.soma ? k.produtos/k.soma : 1;
+    p.itens.forEach(i=>{ const r = (+i.preco||0)*(+i.qtd||0)*share, c = (custoItem(i)||0)*(+i.qtd||0), t = k.produtos ? m.taxa*r/k.produtos : 0;
+      const x = rank[i.nome] = rank[i.nome] || {nome:i.nome, qtd:0, receita:0, lucro:0}; x.qtd += +i.qtd||0; x.receita += r; x.lucro += r - c - t; }); });
+  const rk = Object.values(rank);
+  const porQtd = rk.slice().sort((a,b)=>b.qtd-a.qtd||b.lucro-a.lucro).slice(0,5), porLucro = rk.slice().sort((a,b)=>b.lucro-a.lucro).slice(0,5);
   const ess = {}; doMes.forEach(p=>p.itens.forEach(i=>[i.aroma,i.aroma2].filter(Boolean).forEach(a=>{ ess[a] = (ess[a]||0) + (+i.qtd||0); })));
   const cup = {}; doMes.filter(p=>p.cupom).forEach(p=>{ cup[p.cupom] = (cup[p.cupom]||0)+1; });
   const lst = o => Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const tabela = o => `<table class="tab">${lst(o).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n"><b>${q}</b></td></tr>`).join("")}</table>`;
   return `<div class="mes"><button id="m-ant" aria-label="Mês anterior">‹</button><h2>${nomeDoMes(ini)}</h2><button id="m-prox" aria-label="Próximo mês">›</button></div>
     <div class="kpis"><div class="kpi"><b>${doMes.length}</b><span>pedidos</span></div><div class="kpi"><b>${reais(rec)}</b><span>recebido</span></div>
-      <div class="kpi"><b>${reais(gastos)}</b><span>gastos</span></div><div class="kpi"><b style="color:${lucro<0?"#a3261c":"var(--ok)"}">${reais(lucro)}</b><span>lucro do mês</span></div></div>
-    <div class="card"><h3>Ponto de equilíbrio</h3><div class="barra"><i style="width:${pct}%"></i></div>
-      <div class="sub">${doMes.length} de ${PONTO_EQUILIBRIO} pedidos${doMes.length>=PONTO_EQUILIBRIO?" · meta batida! 🎉":` · faltam ${PONTO_EQUILIBRIO-doMes.length}`}</div></div>
+      <div class="kpi"><b>${reais(gastos)}</b><span>gastos</span></div><div class="kpi"><b style="color:${lucro<0?"#a3261c":"var(--ok)"}">${reais(lucro)}</b><span>caixa do mês (recebido − gastos)</span></div></div>
+    ${avisoMargem()}
+    <div class="card"><h3>Meta do mês</h3><div class="barra"><i style="width:${pct}%"></i></div>
+      <div class="sub">${doMes.length} de ${meta()} pedidos${doMes.length>=meta()?" · meta batida! 🎉":` · faltam ${meta()-doMes.length}`}</div>
+      <p class="mini" style="margin:6px 0 0">${meta()} pedidos por mês é o ponto de equilíbrio do plano: a partir daí o negócio paga as contas.</p>
+      <details style="margin-top:6px"><summary class="mini" style="cursor:pointer">✏️ Mudar a meta</summary>
+        <div style="display:flex;gap:8px;margin-top:6px"><input type="text" inputmode="numeric" id="meta-in" value="${meta()}" style="width:90px"><button class="btn claro" id="meta-ok">Salvar meta</button></div></details></div>
     <div class="card totais"><div><span>Vendido no mês (pedidos)</span><span>${reais(fat)}</span></div><div><span>Ainda a receber</span><span>${reais(aReceber)}</span></div>
       <div><span>Média por pedido</span><span>${reais(doMes.length?fat/doMes.length:0)}</span></div>${entradas?`<div><span>Entradas avulsas</span><span>${reais(entradas)}</span></div>`:""}</div>
-    <div class="card"><h3>Mais vendidos</h3>${lst(top).length?tabela(top):`<p class="sub">Sem pedidos neste mês.</p>`}</div>
+    ${cardMargem(doMes, "Lucro real das vendas do mês", false, +AJ.das_mes||0)}
+    <div class="card"><h3>Ranking do mês</h3>${rk.length ? `
+      <div class="mini" style="margin:0 0 4px"><b>Mais vendidos</b> (unidades)</div>
+      <table class="tab">${porQtd.map((x,n)=>`<tr><td>${n+1}. ${esc(x.nome)}</td><td class="n"><b>${x.qtd}</b></td></tr>`).join("")}</table>
+      <div class="mini" style="margin:10px 0 4px"><b>Mais dão lucro</b> (R$ que sobram, já sem material, cupom e taxa)</div>
+      <table class="tab">${porLucro.map((x,n)=>`<tr><td>${n+1}. ${esc(x.nome)}</td><td class="n"><b>${reais(x.lucro)}</b> <small style="color:${corMargem(x.receita?x.lucro/x.receita:0)}">${pctTxt(x.receita?x.lucro/x.receita:0)}</small></td></tr>`).join("")}</table>`
+      : `<p class="sub">Sem pedidos neste mês.</p>`}</div>
     <div class="card"><h3>Essências mais pedidas</h3>${lst(ess).length?tabela(ess):`<p class="sub">—</p>`}</div>
     ${lst(cup).length?`<div class="card"><h3>Cupons usados</h3>${tabela(cup)}</div>`:""}`;
+}
+
+function cardMargem(peds, titulo, semLista, das){
+  if(!peds.length) return "";
+  const ms = peds.map(p=>({p, m:margemPedido(p)}));
+  const S = f => ms.reduce((s,x)=>s+f(x.m),0);
+  const bruto = S(m=>m.bruto), desc = S(m=>m.desconto), rec = S(m=>m.receita), cus = S(m=>m.custo), tx = S(m=>m.taxa), luc = S(m=>m.lucro), pct = rec ? luc/rec : 0;
+  const real = luc - (das||0);
+  return `<div class="card"><h3>${titulo}</h3><div class="totais">
+      <div><span>Produtos (preço do site)</span><span>${reais(bruto)}</span></div>
+      ${desc?`<div><span>Cupons</span><span>− ${reais(desc)}</span></div>`:""}
+      <div><span>Material e embalagem</span><span>− ${reais(cus)}</span></div>
+      ${tx?`<div><span>Taxas de cartão</span><span>− ${reais(tx)}</span></div>`:""}
+      <div class="tot"><span>Lucro das vendas</span><span style="color:${corMargem(pct)}">${reais(luc)} <small>(${pctTxt(pct)})</small></span></div>
+      ${das?`<div><span>DAS do MEI</span><span>− ${reais(das)}</span></div>
+      <div class="tot"><span>Lucro real</span><span style="color:${real<0?"#a3261c":"var(--ok)"}">${reais(real)}</span></div>`:""}</div>
+    ${semLista?"":`<table class="tab" style="margin-top:10px"><tr><th>Venda</th><th class="n">Recebido</th><th class="n">Custos</th><th class="n">Lucro</th></tr>
+      ${ms.map(({p,m})=>`<tr><td><a href="#pedido/${p.id}">nº ${p.id}</a> ${esc((p.cliente||"").split(" ")[0])}${p.pagamento==="cartao"?" 💳":""}</td><td class="n">${reais(m.receita)}</td><td class="n">${reais(m.custo+m.taxa)}${m.semCusto?" ⚠":""}</td><td class="n" style="color:${corMargem(m.pct)}"><b>${reais(m.lucro)}</b><br><small>${pctTxt(m.pct)}</small></td></tr>`).join("")}</table>`}
+    <p class="mini" style="margin:6px 0 0">Lucro = produtos com desconto − material e embalagem (fichas técnicas) − taxa do cartão (${pctTxt(AJ.taxa_cartao,1)}, só vendas no cartão). ${das?"O DAS do MEI sai uma vez no total. ":""}Frete e o tempo de vocês não entram.</p></div>`;
 }
 
 function finGeral(){
@@ -823,6 +1021,9 @@ function finGeral(){
   const socio = q => { const falta = c.direito[q] - c.retirou[q]; return `<tr><td><b>${q}</b></td><td class="n">${reais(c.direito[q])}</td><td class="n">${reais(c.retirou[q])}</td><td class="n" style="color:${falta>0.005?"var(--ok)":"var(--suave)"}"><b>${reais(Math.max(0,falta))}</b></td></tr>`; };
   return `<div class="kpis"><div class="kpi"><b>${reais(c.investido)}</b><span>investido</span></div><div class="kpi"><b>${reais(c.vendas + c.entradas)}</b><span>já vendemos (recebido)</span></div>
       <div class="kpi"><b>${reais(c.gastos)}</b><span>gastos</span></div><div class="kpi"><b style="color:${c.lucro<0?"#a3261c":"var(--ok)"}">${reais(c.lucro)}</b><span>lucro até agora</span></div></div>
+    ${(()=>{ const v = PEDIDOS.filter(p=>p.status!=="cancelado"); if(!v.length) return ""; const prim = new Date(Math.min(...v.map(p=>+new Date(p.criado_em)))), h = new Date();
+      const nMeses = (h.getFullYear()-prim.getFullYear())*12 + h.getMonth()-prim.getMonth() + 1;
+      return cardMargem(v, `Lucro real de todas as vendas`, true, (+AJ.das_mes||0)*nMeses).replace("DAS do MEI<", `DAS do MEI (${nMeses} ${nMeses>1?"meses":"mês"})<`); })()}
     <div class="card"><h3>Dinheiro em caixa</h3><div style="font-size:26px;font-family:Georgia,serif">${reais(c.caixa)}</div>
       <p class="sub" style="margin:4px 0 0">Investido + vendas − gastos − retiradas. É o que deveria ter na conta da loja agora.</p></div>
     <div class="card"><h3>Volta do investimento</h3><div class="barra"><i style="width:${pctDev}%"></i></div>
@@ -830,7 +1031,13 @@ function finGeral(){
       <p class="mini" style="margin:8px 0 0">Combinado: enquanto o capital não volta, metade do lucro devolve o investimento e metade é da Jessica. Depois, 60% Jessica e 40% Matheus.${c.fase2?" <b>Vocês já estão na fase 60/40.</b>":""}</p></div>
     <div class="card"><h3>Divisão do lucro</h3><table class="tab"><tr><th></th><th class="n">Tem direito</th><th class="n">Já retirou</th><th class="n">Pode retirar</th></tr>${socio("Matheus")}${socio("Jessica")}</table>
       <p class="mini">Do Matheus: ${reais(c.devolvido)} de devolução do capital${c.matheusLucro?` + ${reais(c.matheusLucro)} de lucro`:""}. Ao tirar dinheiro do caixa, lance como Retirada.</p></div>
-    <div class="card"><h3>Mês a mês</h3>${linhasMes.length?`<table class="tab"><tr><th>Mês</th><th class="n">Vendas</th><th class="n">Gastos</th><th class="n">Lucro</th></tr>${linhasMes.map(([k,v])=>`<tr><td>${nomeDoMes(new Date(k+"-15T12:00:00")).replace(/ de /," ")}</td><td class="n">${reais(v.v)}</td><td class="n">${reais(v.g)}</td><td class="n" style="color:${v.v-v.g<0?"#a3261c":"var(--ok)"}"><b>${reais(v.v-v.g)}</b></td></tr>`).join("")}</table>`:`<p class="sub">Sem movimento ainda.</p>`}</div>`;
+    <div class="card"><h3>Mês a mês</h3>${linhasMes.length?`<table class="tab"><tr><th>Mês</th><th class="n">Vendas</th><th class="n">Gastos</th><th class="n">Lucro</th></tr>${linhasMes.map(([k,v])=>`<tr><td>${nomeDoMes(new Date(k+"-15T12:00:00")).replace(/ de /," ")}</td><td class="n">${reais(v.v)}</td><td class="n">${reais(v.g)}</td><td class="n" style="color:${v.v-v.g<0?"#a3261c":"var(--ok)"}"><b>${reais(v.v-v.g)}</b></td></tr>`).join("")}</table>`:`<p class="sub">Sem movimento ainda.</p>`}</div>
+    <div class="card"><h3>⚙️ Ajustes das contas</h3>
+      <div class="linha2"><div><label for="aj-taxa">Taxa do cartão (%)</label><input id="aj-taxa" data-aj="taxa_cartao" data-pct="1" type="text" inputmode="decimal" value="${qtdTxt(AJ.taxa_cartao*100)}"></div>
+        <div><label for="aj-das">DAS do MEI (R$/mês)</label><input id="aj-das" data-aj="das_mes" type="text" inputmode="decimal" value="${qtdTxt(AJ.das_mes)}"></div></div>
+      <div class="linha2"><div><label for="aj-meta">Meta (pedidos/mês)</label><input id="aj-meta" data-aj="meta_pedidos" type="text" inputmode="numeric" value="${meta()}"></div>
+        <div><label for="aj-mg">Margem mínima (%)</label><input id="aj-mg" data-aj="margem_minima" data-pct="1" type="text" inputmode="decimal" value="${qtdTxt(AJ.margem_minima*100)}"></div></div>
+      <p class="mini" style="margin:6px 0 0">Valores iniciais da planilha de custos (taxa de 5% e DAS de R$ 86) e do plano (21 pedidos). Confira o DAS no PGMEI.</p></div>`;
 }
 
 let tipoLanc = "gasto";
@@ -926,7 +1133,7 @@ document.addEventListener("visibilitychange", async () => { if(document.visibili
 
 /* ---------- modo de teste (?demo) ---------- */
 function demoDb(){
-  const K = "sarom-comandas-demo-2";
+  const K = "sarom-comandas-demo-4";
   let d; try { d = JSON.parse(localStorage.getItem(K)); } catch(e) {}
   const salvarD = () => localStorage.setItem(K, JSON.stringify(d));
   const agora = Date.now(), h = n => new Date(agora - n*3600e3).toISOString();
@@ -938,14 +1145,14 @@ function demoDb(){
         itens:[{id:"vela-natal-120",nome:"Vela Natalina · 120 g",aroma:"Chá Branco",aroma2:"",qtd:1,preco:32.99,obs:""}], produtos:32.99, cupom:"ANACLARA", desconto:3.96, frete:0, total:29.03, pago_no_site:false, obs:"", mensagem:""},
       {id:8, criado_em:h(26), status:"pago", cliente:"Rafael Lima", whats:"11 99876-1122", entrega:"entrega", endereco:"Av. Corifeu de Azevedo Marques, 900 – Butantã – CEP 05582-001", km:6.8,
         itens:[{id:"kit-casa",nome:"Kit Linha Casa",aroma:"Bamboo",aroma2:"",qtd:1,preco:57,obs:""},{id:"vela40",nome:"Vela aromática · 40 g",aroma:"Gengibre e Pimenta",aroma2:"",qtd:2,preco:14.99,obs:"Uma para presente"}],
-        produtos:86.98, cupom:"", desconto:0, frete:0, total:86.98, pago_no_site:true, obs:"Entregar depois das 18h", mensagem:""},
+        produtos:86.98, cupom:"", desconto:0, frete:0, total:86.98, pago_no_site:true, pagamento:"cartao", obs:"Entregar depois das 18h", mensagem:""},
       {id:7, criado_em:h(50), status:"producao", cliente:"Juliana Alves", whats:"11 97777-3030", entrega:"entrega", endereco:"Rua Padre Justino, 45 – Jardim Peri Peri – CEP 05538-000", km:4.1,
         itens:[{id:"kit-natal",nome:"Kit Lembrancinha Natalina",aroma:"Flor de Cerejeira",aroma2:"",qtd:5,preco:15,obs:""}], produtos:75, cupom:"", desconto:0, frete:0, total:75, pago_no_site:false, obs:"Amigo secreto do trabalho", mensagem:""},
       {id:6, criado_em:h(80), status:"pronto", cliente:"Carlos Mendes", whats:"11 96666-1212", entrega:"retirada", endereco:"", km:null,
         itens:[{id:"mini-vela-natal",nome:"Mini vela de Natal · 20 g",aroma:"Capim-Limão",aroma2:"",qtd:3,preco:20,obs:""}], produtos:60, cupom:"FAMILIASAROM", desconto:0, frete:0, total:60, pago_no_site:false, obs:"", mensagem:""},
       {id:5, criado_em:h(140), status:"entregue", cliente:"Patrícia Rocha", whats:"11 95555-0001", entrega:"entrega", endereco:"Rua Itapaiúna, 300 – CEP 05707-001", km:8.5,
         itens:[{id:"sabonete",nome:"Sabonete 90 g",aroma:"Morango",aroma2:"",qtd:3,preco:9.99,obs:""},{id:"sab-massageador",nome:"Sabonete Massageador",aroma:"Maracujá",aroma2:"",qtd:1,preco:12,obs:""}], produtos:41.97, cupom:"", desconto:0, frete:8.5, total:50.47, pago_no_site:true, obs:"", mensagem:""},
-    ], receitas:[], insumos:[{nome:"Etiqueta SAROM",unidade:"un",estoque:40},{nome:"Saquinho de organza",unidade:"un",estoque:3}],
+    ], receitas:[], insumos:[{"nome": "Cera de coco", "unidade": "g", "estoque": 1800, "minimo": 500, "custo": 0.03714}, {"nome": "Base glicerinada", "unidade": "g", "estoque": 350, "minimo": 500, "custo": 0.0256125}, {"nome": "Lauril líquido", "unidade": "ml", "estoque": 400, "minimo": 100, "custo": 0.03738}, {"nome": "Essência (média) · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.15464126984126983}, {"nome": "Essência (média) · vela", "unidade": "ml", "estoque": 0, "custo": 0.181}, {"nome": "Essência (média) · casa", "unidade": "ml", "estoque": 0, "custo": 0.182}, {"nome": "Essência Morango · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.144}, {"nome": "Essência Peony Garden · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Flor de Cerejeira · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.189}, {"nome": "Essência Camomila · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Lavanda · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.17}, {"nome": "Essência Maçã com Canela · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Masculino · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.098675}, {"nome": "Base perfume", "unidade": "ml", "estoque": 0, "custo": 0.0166}, {"nome": "Água desmineralizada", "unidade": "ml", "estoque": 0, "custo": 0.005895}, {"nome": "Corante líquido de vela", "unidade": "gota", "estoque": 0, "custo": 0.0077}, {"nome": "Pote de vidro 40 ml com tampa", "unidade": "un", "estoque": 14, "minimo": 10, "custo": 1.184}, {"nome": "Lata 20 g", "unidade": "un", "estoque": 0, "custo": 0.4}, {"nome": "Vaso de gesso 8x8 (impermeabilizado)", "unidade": "un", "estoque": 0, "custo": 3.073}, {"nome": "Pavio 10 cm", "unidade": "un", "estoque": 60, "minimo": 20, "custo": 0.182}, {"nome": "Pavio de madeira", "unidade": "un", "estoque": 0, "custo": 0.73}, {"nome": "Ilhós", "unidade": "un", "estoque": 0, "custo": 0.036}, {"nome": "Adesivo de segurança", "unidade": "un", "estoque": 0, "custo": 0.58125}, {"nome": "Etiqueta", "unidade": "un", "estoque": 40, "minimo": 30, "custo": 0.07571428571428572}, {"nome": "Filme para sabonete", "unidade": "m", "estoque": 0, "custo": 0.13175}, {"nome": "Saquinho de embalagem", "unidade": "un", "estoque": 0, "custo": 0.498}, {"nome": "Saquinho de organza", "unidade": "un", "estoque": 3, "minimo": 10, "custo": 0.4313}, {"nome": "Tag SAROM com cordão", "unidade": "un", "estoque": 0, "custo": 0.4475}, {"nome": "Sacola kraft grande", "unidade": "un", "estoque": 0, "custo": 0.6499}, {"nome": "Sacola kraft mini", "unidade": "un", "estoque": 0, "custo": 0.5216}, {"nome": "Adesivo Feliz Natal", "unidade": "un", "estoque": 0, "custo": 0.179}, {"nome": "Cartão postal de Natal", "unidade": "un", "estoque": 0, "custo": 2}, {"nome": "Vidro âmbar 150 ml", "unidade": "un", "estoque": 0, "custo": 1.7592}, {"nome": "Tampa de alumínio com furo", "unidade": "un", "estoque": 0, "custo": 0.338}, {"nome": "Vareta de madeira", "unidade": "un", "estoque": 0, "custo": 0.084}, {"nome": "Rótulo do difusor", "unidade": "un", "estoque": 0, "custo": 0.04}, {"nome": "Vidro âmbar 200 ml", "unidade": "un", "estoque": 0, "custo": 1}, {"nome": "Válvula gatilho", "unidade": "un", "estoque": 0, "custo": 1.25}, {"nome": "Rótulo do home spray", "unidade": "un", "estoque": 0, "custo": 0.06857142857142857}],
     lanc:[{id:1,data:"2026-11-01",tipo:"investimento",descricao:"Capital inicial",categoria:"",quem:"Matheus",valor:3000},
       {id:2,data:"2026-11-02",tipo:"gasto",descricao:"Primeira compra de insumos",categoria:"Insumos",quem:"",valor:962.54},
       {id:3,data:"2026-11-20",tipo:"gasto",descricao:"Potes de vidro e latinhas",categoria:"Embalagem",quem:"",valor:180},
@@ -968,7 +1175,10 @@ function demoDb(){
       const n = {...r, id:Math.max(0,...d.receitas.map(x=>x.id))+1}; d.receitas.push(n); salvarD(); return fila(n); },
     apagarReceita: id => { d.receitas = d.receitas.filter(r=>r.id!=id); salvarD(); return fila(null); },
     insumos: () => fila(d.insumos),
-    salvarInsumo: i => { d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(i); salvarD(); return fila(i); },
+    salvarInsumo: i => { const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); salvarD(); return fila(n); },
+    salvarInsumos: l => { const out = l.map(i=>{ const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); return n; }); salvarD(); return fila(out); },
+    ajustes: () => fila(Object.entries(d.aj||{}).map(([chave,valor])=>({chave,valor}))),
+    salvarAjuste: (chave, valor) => { d.aj = d.aj||{}; d.aj[chave] = valor; salvarD(); return fila({chave,valor}); },
     souEquipe: () => Promise.resolve(true),
     lancamentos: () => fila(d.lanc.slice().sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id)),
     salvarLanc: l => { const n = {...l, id:Math.max(0,...d.lanc.map(x=>x.id))+1}; d.lanc.push(n); salvarD(); return fila(n); },
@@ -979,19 +1189,7 @@ function demoDb(){
   };
 }
 function demoReceitas(){ return [
- ["sabonete","insumo","Base glicerinada",90,"g"],["sabonete","essencia","sabonete",2,"ml"],["sabonete","insumo","Sementes esfoliantes",null,"g"],["sabonete","insumo","Embalagem do sabonete",1,"un"],["sabonete","insumo","Etiqueta SAROM",1,"un"],
- ["sab-massageador","insumo","Base glicerinada",100,"g"],["sab-massageador","essencia","sabonete",2,"ml"],["sab-massageador","insumo","Embalagem do sabonete",1,"un"],["sab-massageador","insumo","Etiqueta SAROM",1,"un"],
- ["mini-sabonete","insumo","Base glicerinada",20,"g"],["mini-sabonete","essencia","sabonete",0.5,"ml"],
- ["kit-lembrancinha","produto","mini-sabonete",6,"un"],["kit-lembrancinha","insumo","Saquinho de organza",1,"un"],["kit-lembrancinha","insumo","Tag SAROM",1,"un"],
- ["kit-natal","produto","mini-sabonete",6,"un"],["kit-natal","insumo","Saquinho de organza",1,"un"],["kit-natal","insumo","Tag SAROM",1,"un"],
- ["vela40","insumo","Cera vegetal de coco",40,"g"],["vela40","essencia","vela",3,"ml"],["vela40","insumo","Pavio",1,"un"],["vela40","insumo","Pote de vidro 40 g com tampa",1,"un"],["vela40","insumo","Etiqueta SAROM",1,"un"],
- ["mini","insumo","Cera vegetal de coco",20,"g"],["mini","essencia","vela",1.5,"ml"],["mini","insumo","Pavio",1,"un"],["mini","insumo","Latinha 20 g",1,"un"],["mini","insumo","Etiqueta SAROM",1,"un"],
- ["mini-vela-natal","produto","mini",1,"un"],["mini-vela-natal","insumo","Cartão postal de Natal",1,"un"],["mini-vela-natal","insumo","Adesivo de Natal",1,"un"],
- ["vela-natal-120","insumo","Cera vegetal de coco",120,"g"],["vela-natal-120","essencia","vela",8,"ml"],["vela-natal-120","insumo","Pavio",1,"un"],["vela-natal-120","insumo","Pote branco canelado 120 g",1,"un"],["vela-natal-120","insumo","Cera para árvore de Natal",null,"g"],["vela-natal-120","insumo","Tag SAROM",1,"un"],
- ["kit-natal-vela-sabonete","produto","vela-natal-120",1,"un",1],["kit-natal-vela-sabonete","produto","kit-natal",1,"un",2],
- ["difusor","insumo","Base para difusor",null,"ml"],["difusor","essencia","casa",null,"ml"],["difusor","insumo","Frasco âmbar 150 ml",1,"un"],["difusor","insumo","Varetas",null,"un"],["difusor","insumo","Rótulo Linha Casa",1,"un"],
- ["spray","insumo","Base para home spray",null,"ml"],["spray","essencia","casa",null,"ml"],["spray","insumo","Frasco com válvula 200 ml",1,"un"],["spray","insumo","Rótulo Linha Casa",1,"un"],
- ["kit-casa","produto","difusor",1,"un"],["kit-casa","produto","spray",1,"un"],
+["sabonete", "insumo", "Base glicerinada", 90, "g", 1],["sabonete", "essencia", "sabonete", 1.8, "ml", 1],["sabonete", "insumo", "Lauril líquido", 0.9, "ml", 1],["sabonete", "insumo", "Filme para sabonete", 0.35, "m", 1],["sabonete", "insumo", "Etiqueta", 1, "un", 1],["sabonete", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["sab-massageador", "insumo", "Base glicerinada", 90, "g", 1],["sab-massageador", "essencia", "sabonete", 1.8, "ml", 1],["sab-massageador", "insumo", "Lauril líquido", 0.9, "ml", 1],["sab-massageador", "insumo", "Filme para sabonete", 0.35, "m", 1],["sab-massageador", "insumo", "Etiqueta", 1, "un", 1],["sab-massageador", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["mini-sabonete", "insumo", "Base glicerinada", 10, "g", 1],["mini-sabonete", "essencia", "sabonete", 0.2, "ml", 1],["mini-sabonete", "insumo", "Lauril líquido", 0.1, "ml", 1],["kit-lembrancinha", "produto", "mini-sabonete", 6, "un", 1],["kit-lembrancinha", "insumo", "Saquinho de organza", 1, "un", 1],["kit-lembrancinha", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "produto", "mini-sabonete", 6, "un", 1],["kit-natal", "insumo", "Saquinho de organza", 1, "un", 1],["kit-natal", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela40", "insumo", "Cera de coco", 31.5, "g", 1],["vela40", "essencia", "vela", 3.5, "ml", 1],["vela40", "insumo", "Corante líquido de vela", 1, "gota", 1],["vela40", "insumo", "Pote de vidro 40 ml com tampa", 1, "un", 1],["vela40", "insumo", "Pavio 10 cm", 1, "un", 1],["vela40", "insumo", "Ilhós", 1, "un", 1],["vela40", "insumo", "Adesivo de segurança", 1, "un", 1],["vela40", "insumo", "Etiqueta", 1, "un", 1],["mini", "insumo", "Cera de coco", 15.3, "g", 1],["mini", "essencia", "vela", 1.7, "ml", 1],["mini", "insumo", "Corante líquido de vela", 0.49, "gota", 1],["mini", "insumo", "Lata 20 g", 1, "un", 1],["mini", "insumo", "Pavio 10 cm", 1, "un", 1],["mini", "insumo", "Ilhós", 1, "un", 1],["mini", "insumo", "Adesivo de segurança", 1, "un", 1],["mini", "insumo", "Etiqueta", 1, "un", 1],["mini-vela-natal", "insumo", "Cera de coco", 18, "g", 1],["mini-vela-natal", "essencia", "vela", 2, "ml", 1],["mini-vela-natal", "insumo", "Corante líquido de vela", 0.57, "gota", 1],["mini-vela-natal", "insumo", "Pavio 10 cm", 1, "un", 1],["mini-vela-natal", "insumo", "Cartão postal de Natal", 1, "un", 1],["mini-vela-natal", "insumo", "Saquinho de organza", 1, "un", 1],["mini-vela-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela-natal-120", "insumo", "Cera de coco", 100, "g", 1],["vela-natal-120", "essencia", "vela", 10, "ml", 1],["vela-natal-120", "insumo", "Corante líquido de vela", 3.14, "gota", 1],["vela-natal-120", "insumo", "Vaso de gesso 8x8 (impermeabilizado)", 1, "un", 1],["vela-natal-120", "insumo", "Pavio de madeira", 1, "un", 1],["vela-natal-120", "insumo", "Ilhós", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo de segurança", 1, "un", 1],["vela-natal-120", "insumo", "Etiqueta", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "vela-natal-120", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "kit-lembrancinha", 1, "un", 2],["kit-natal-vela-sabonete", "insumo", "Sacola kraft grande", 1, "un", 1],["difusor", "essencia", "casa", 31.6, "ml", 1],["difusor", "insumo", "Base perfume", 113.76, "ml", 1],["difusor", "insumo", "Água desmineralizada", 12.64, "ml", 1],["difusor", "insumo", "Vidro âmbar 150 ml", 1, "un", 1],["difusor", "insumo", "Tampa de alumínio com furo", 1, "un", 1],["difusor", "insumo", "Vareta de madeira", 5, "un", 1],["difusor", "insumo", "Rótulo do difusor", 1, "un", 1],["spray", "essencia", "casa", 17.2, "ml", 1],["spray", "insumo", "Base perfume", 146.2, "ml", 1],["spray", "insumo", "Água desmineralizada", 51.6, "ml", 1],["spray", "insumo", "Vidro âmbar 200 ml", 1, "un", 1],["spray", "insumo", "Válvula gatilho", 1, "un", 1],["spray", "insumo", "Rótulo do home spray", 1, "un", 1],["kit-casa", "produto", "difusor", 1, "un", 1],["kit-casa", "produto", "spray", 1, "un", 1],["kit-casa", "insumo", "Sacola kraft grande", 1, "un", 1],["kit-casa", "insumo", "Tag SAROM com cordão", 1, "un", 1]
 ].map(([produto,tipo,ref,qtd,unidade,slot])=>({produto,tipo,ref,qtd,unidade,slot:slot||1})); }
 
 iniciar();
