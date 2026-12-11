@@ -61,6 +61,8 @@ textarea{min-height:90px;resize:vertical}
 .botoes .btn{flex:1 1 auto}
 .item{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-top:1px solid var(--linha)}
 .item:first-child{border-top:0}
+.item.revisar{background:#fff4e6;border:1px solid #f0c48a;border-radius:12px;padding:10px;margin:6px 0}
+.mini.alerta{color:var(--alerta);font-weight:600}
 .item .nm{font-weight:600}
 .item .ess{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .item .ess select{flex:1;min-width:140px;padding:7px 9px;font-size:14px}
@@ -279,6 +281,88 @@ function separarAromas(id, aroma){
   if(p && p.aromas2){ const m = aroma.match(/vela\s+(.+?)\s*·\s*sabonetes?\s+(.+)/i); if(m) return [m[1].trim(), m[2].trim()]; }
   return [aroma, ""];
 }
+/* ---------- texto livre do WhatsApp ("4 velas aromáticas gengibre e pimenta") ---------- */
+function lev(a, b){ if(a===b) return 0; const m = a.length, n = b.length; if(!m) return n; if(!n) return m;
+  let v = Array.from({length:n+1}, (_,j)=>j);
+  for(let i=1;i<=m;i++){ let ant = v[0]; v[0] = i; for(let j=1;j<=n;j++){ const t = v[j]; v[j] = Math.min(v[j]+1, v[j-1]+1, ant + (a[i-1]===b[j-1]?0:1)); ant = t; } }
+  return v[n]; }
+const tolera = len => len>=10 ? 2 : len>=5 ? 1 : 0;
+const singular = t => t.length>4 && /[^s]s$/.test(t) ? t.slice(0,-1) : t;
+const NUMEROS = {um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,quinze:15,vinte:20};
+const APELIDOS_ESS = {
+  "Masculino":["for men","formen","men","homem","masculino"], "Peony Garden":["peony","peona","peonia","peony garden","peona garden"],
+  "Bamboo":["bambu","bamboo"], "Flor de Cerejeira":["cerejeira","cereja","flor de cereja"], "Maçã com Canela":["maca canela","maca e canela","maca"],
+  "Capim-Limão":["capim","capim limao","capim santo","capim cidreira"], "Limão Siciliano":["siciliano","limao"],
+  "Sweet Vanilla":["vanilla","baunilha","sweet vanilla"], "Vanilla Sugar":["vanilla","baunilha","vanilla sugar"],
+  "Gengibre e Pimenta":["gengibre","gengibre pimenta"], "Mirra com Pimenta":["mirra","mirra pimenta"], "Chá Branco":["cha branco"],
+  "Frutas Vermelhas":["frutas vermelhas","frutas","fruta vermelha","frutas vermelha"], "Maracujá":["maracuja"],
+};
+const compacto = t => norm(t).split(" ").filter(w=>w && !["e","de","com","da","do"].includes(w)).join("");
+// acha as essências citadas no texto (da mais longa para a mais curta), só entre as permitidas
+function acharEssencias(toks, permitidas){
+  const cands = [];
+  permitidas.forEach(a=>[a, ...(APELIDOS_ESS[a]||[])].forEach(f=>cands.push({a, f:norm(f)})));
+  cands.sort((x,y)=>compacto(y.f).length - compacto(x.f).length);
+  const achadas = [], usados = new Set();
+  for(const c of cands){
+    const k = c.f.split(" ").length, alvo = compacto(c.f);
+    for(let tam = k+1; tam >= Math.max(1,k-1); tam--) for(let i=0; i+tam<=toks.length; i++){
+      if([...Array(tam).keys()].some(j=>usados.has(i+j))) continue;
+      const w = compacto(toks.slice(i,i+tam).join(" "));
+      if(w && lev(w, alvo) <= tolera(alvo.length)){
+        if(!achadas.includes(c.a)) achadas.push(c.a);
+        for(let j=0;j<tam;j++) usados.add(i+j); i = toks.length; tam = 0;
+      }
+    }
+  }
+  return achadas;
+}
+function produtoLivre(txt){
+  const toks = norm(txt).split(" ").map(singular);
+  const tem = (...kws) => kws.some(kw => toks.some(t => t===kw || (kw.length>=5 && t.length>=4 && lev(t,kw) <= tolera(kw.length))));
+  const natal = tem("natal","natalina","natalino","natalinas"), kit = tem("kit","lembrancinha");
+  const peq = tem("mini","velinha","pequena","pequeno") || /\b20 ?g\b/.test(norm(txt).replace(/(\d) g\b/,"$1g"));
+  if(kit && tem("casa")) return "kit-casa";
+  if(kit && natal && tem("vela")) return "kit-natal-vela-sabonete";
+  if(kit && natal) return "kit-natal";
+  if(tem("lembrancinha") || (kit && tem("mini"))) return "kit-lembrancinha";
+  if(tem("difusor","vareta","varetas")) return "difusor";
+  if(tem("spray","borrifador")) return "spray";
+  if(tem("vela","velinha")){
+    if(natal) return peq || tem("cartao","postal") ? "mini-vela-natal" : "vela-natal-120";
+    if(/\b120\b/.test(txt)) return "vela-natal-120";
+    return peq ? "mini" : "vela40";
+  }
+  if(tem("massageador","massagem")) return "sab-massageador";
+  if(tem("sabonete","sabonetinho","sabao")) return "sabonete";
+  return "";
+}
+function lerLinhaLivre(linha){
+  let l = linha.replace(/^[•\-*·–\s]+/,"").trim();
+  if(!l || l.length > 160) return null;
+  let qtd = null, m;
+  if((m = l.match(/^(\d{1,3})\s*(?:x\s*|un\.?\s*|unidades?\s*|und\.?\s*)?(.*)$/i))){ qtd = +m[1]; l = m[2]; }
+  else if((m = norm(l).match(/^(meia duzia|uma duzia|duzia|[a-z]+)\b\s*(.*)$/)) && (NUMEROS[m[1]] || /duzia/.test(m[1]))){ qtd = /meia/.test(m[1]) ? 6 : /duzia/.test(m[1]) ? 12 : NUMEROS[m[1]]; l = m[2]; }
+  else if((m = l.match(/^(.*?)\s*[x×]\s*(\d{1,3})\s*$/i))){ qtd = +m[2]; l = m[1]; }   // "vela lavanda x2"
+  const id = produtoLivre(l), p = id && itemCat(id);
+  const toks = norm(l).split(" ");
+  const todas = [...new Set([...CAT.ESS_SABONETE, ...CAT.ESS_VELA, ...CAT.ESS_CASA])];
+  const ess = acharEssencias(toks, p ? [...new Set([...(p.aromas||[]), ...(p.aromas2||[])])] : todas);
+  if(!p && !(qtd && ess.length)) return null;          // linha sem produto e sem cara de item: ignora (ex.: "Oi, boa tarde")
+  if(p && !qtd && !ess.length) return null;            // ex.: título "Velas" no meio do texto
+  const it = {id: id||"", nome: p ? p.nome : linha.trim(), aroma:"", aroma2:"", qtd: qtd||1, preco: p ? p.preco : 0, obs:""};
+  if(p && p.aromas2){ it.aroma = ess.find(a=>p.aromas.includes(a)) || ""; it.aroma2 = ess.find(a=>p.aromas2.includes(a) && a!==it.aroma) || ""; }
+  else it.aroma = ess[0] || "";
+  const outras = !p ? [] : acharEssencias(toks, todas).filter(a=>!(p.aromas||[]).includes(a) && !(p.aromas2||[]).includes(a));
+  if(!p) it.revisar = "Não entendi qual é o produto: escolha abaixo.";
+  else if(outras.length && !it.aroma) it.revisar = `${outras[0]} não existe para ${p.nome}. Confira a essência com o cliente.`;
+  else if(p.aromas.length && !it.aroma) it.revisar = "Escolha a essência.";
+  else if(p.aromas2 && !it.aroma2) it.revisar = "Escolha a essência dos sabonetes.";
+  if(!p) it.aromaLido = ess[0] || "";
+  it.lido = linha.trim();
+  return it;
+}
+
 function lerMensagem(txt){
   txt = txt.replace(/ /g," ").replace(/\r/g,"");
   const r = {cliente:"", itens:[], cupom:"", frete:null, km:null, entrega:"entrega", endereco:"", pagoNoSite:false, obs:[], total:null, naoAchei:[]};
@@ -318,6 +402,9 @@ function lerMensagem(txt){
     if((m = l.match(/^Embalagem para presente:\s*sim/i))) r.obs.push("Embalagem para presente");
     if((m = l.match(/^Cart[aã]o com mensagem:\s*(.+)/i))) r.obs.push("Cartão: " + m[1].trim());
     if(/Quero retirar/i.test(l)) r.entrega = "retirada";
+    if(/^(Produtos|Total|Frete|Cupom|Entrega|Olá! Vi o catálogo|Pode me passar|Qual o prazo|Vou pagar)/i.test(l)) continue;
+    const pedacos = l.split(/\s*[,;]\s*|\s+e\s+(?=\d)|\s+\+\s+(?=\d)/).filter(Boolean);
+    for(const pd of pedacos){ const it = lerLinhaLivre(pd); if(it){ r.itens.push(it); ultimo = it; } }
   }
   return r;
 }
@@ -462,7 +549,7 @@ function telaEditar(id){
   moldura(id?"pedidos":"novo", `${id?`<a class="voltar" href="#pedido/${id}">‹ Pedido nº ${id}</a>`:""}
     <h2 style="margin:0 0 10px">${id?"Editar pedido nº "+id:"Novo pedido"}</h2>
     ${id?"":`<div class="card"><details class="colar" ${p.itens.length?"":"open"}><summary>📋 Colar a mensagem do cliente</summary>
-      <p class="sub">Copie no WhatsApp a mensagem que o site gerou ("Olá! Vi o catálogo da SAROM…") e cole aqui. O pedido se preenche sozinho.</p>
+      <p class="sub">Copie a mensagem do cliente no WhatsApp e cole aqui: a que o site gera ou uma escrita do jeito dele ("2 sabonetes morango, 1 vela lavanda"). O pedido se preenche sozinho.</p>
       <textarea id="msg" placeholder="Cole aqui a mensagem do pedido">${esc(p.mensagem)}</textarea>
       <div class="botoes"><button class="btn claro" id="colar">Colar do celular</button><button class="btn" id="ler">Preencher pedido</button></div>
       <div id="leitura"></div></details></div>`}
@@ -493,13 +580,18 @@ function telaEditar(id){
 function itemEdit(i, n){
   const c = itemCat(i.id);
   const sel = (lista, v, campoNm, rot) => lista && lista.length ? `<select data-i="${n}" data-c="${campoNm}" aria-label="${esc(rot||"Essência")}">${lista.includes(v)||!v?"":`<option selected>${esc(v)}</option>`}<option value="">${esc(rot||"Essência")}…</option>${lista.map(a=>`<option ${a===v?"selected":""}>${esc(a)}</option>`).join("")}</select>` : "";
-  return `<div class="item"><div><div class="nm">${esc(i.nome)}</div>${c?"":`<div class="mini" style="color:var(--alerta)">Produto não reconhecido: escolha de novo na lista se for entrar nas compras.</div>`}</div>
+  const escolher = c ? "" : `<div class="ess"><select data-prod="${n}" aria-label="Escolher produto"><option value="">Qual produto é?…</option>${CAT.itens.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("")}</select></div>`;
+  return `<div class="item ${i.revisar?"revisar":""}"><div><div class="nm">${esc(i.nome)}</div>${i.lido && c ? `<div class="mini">Cliente escreveu: “${esc(i.lido)}”</div>` : ""}${i.revisar?`<div class="mini alerta">⚠ ${esc(i.revisar)}</div>`:""}</div>${escolher}
     <div class="preco">${reais(i.preco*i.qtd)}</div>
     ${c && (c.aromas.length || c.aromas2) ? `<div class="ess">${sel(c.aromas, i.aroma, "aroma", c.rot1)}${sel(c.aromas2, i.aroma2, "aroma2", c.rot2)}</div>` : ""}
     <div class="ctl"><span class="passo"><button data-i="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qtd}</b><button data-i="${n}" data-d="1" aria-label="Mais">+</button></span>
       <span class="mini">${reais(i.preco)} cada</span><button class="tirar" data-tirar="${n}">Tirar</button></div>
     ${i.obs?`<div class="mini" style="grid-column:1/-1">Obs.: ${esc(i.obs)}</div>`:""}</div>`;
 }
+function revisarItem(it){ const c = itemCat(it.id); delete it.revisar;
+  if(!c) it.revisar = "Não entendi qual é o produto: escolha abaixo.";
+  else if(c.aromas.length && !it.aroma) it.revisar = "Escolha a essência.";
+  else if(c.aromas2 && !it.aroma2) it.revisar = "Escolha a essência dos sabonetes."; }
 function totaisHtml(p,k){ return `<div><span>Produtos</span><span>${reais(k.soma)}</span></div>
   ${k.desconto?`<div><span>Cupom ${esc(p.cupom)}</span><span>− ${reais(k.desconto)}</span></div>`:""}
   <div><span>${p.entrega==="retirada"?"Retirada":"Frete"}</span><span>${p.entrega==="retirada"?"—":reais(k.frete)}</span></div>
@@ -518,7 +610,9 @@ function ligarEditar(id){
   document.querySelectorAll("input[name=ent]").forEach(r=>r.onchange=redesenha);
   document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ lerCampos(); const it = rasc.itens[b.dataset.i]; it.qtd = Math.max(1, it.qtd + +b.dataset.d); telaEditar(id); });
   document.querySelectorAll("[data-tirar]").forEach(b=>b.onclick=()=>{ lerCampos(); rasc.itens.splice(+b.dataset.tirar,1); telaEditar(id); });
-  document.querySelectorAll("#itens select").forEach(s=>s.onchange=()=>{ lerCampos(); rasc.itens[s.dataset.i][s.dataset.c] = s.value; });
+  document.querySelectorAll("#itens select[data-c]").forEach(s=>s.onchange=()=>{ lerCampos(); const it = rasc.itens[s.dataset.i]; it[s.dataset.c] = s.value; revisarItem(it); telaEditar(id); });
+  document.querySelectorAll("#itens select[data-prod]").forEach(s=>s.onchange=()=>{ if(!s.value) return; lerCampos(); const it = rasc.itens[s.dataset.prod], c = itemCat(s.value);
+    Object.assign(it, {id:c.id, nome:c.nome, preco:c.preco}); const a = it.aromaLido; it.aroma = a && c.aromas.includes(a) ? a : ""; it.aroma2 = ""; revisarItem(it); telaEditar(id); });
   $("#add-ok").onclick = () => { const v = $("#add").value; if(!v) return; lerCampos(); const c = itemCat(v);
     rasc.itens.push({id:c.id, nome:c.nome, aroma:"", aroma2:"", qtd:1, preco:c.preco, obs:""}); telaEditar(id); };
   $("#cep").oninput = e => { e.target.value = soDigitos(e.target.value).replace(/^(\d{5})(\d)/,"$1-$2").slice(0,9); };
@@ -536,7 +630,7 @@ function ligarEditar(id){
     $("#colar").onclick = async () => { try { $("#msg").value = await navigator.clipboard.readText(); $("#ler").click(); } catch(e){ aviso("Toque e segure na caixa e escolha Colar"); } };
     $("#ler").onclick = () => { const txt = $("#msg").value.trim(); if(!txt){ aviso("Cole a mensagem primeiro"); return; }
       lerCampos(); const r = lerMensagem(txt);
-      if(!r.itens.length){ $("#leitura").innerHTML = `<div class="aviso">Não achei itens nessa mensagem. Confira se colou a mensagem do pedido inteira.</div>`; return; }
+      if(!r.itens.length){ $("#leitura").innerHTML = `<div class="aviso">Não achei nenhum produto nessa mensagem. Monte o pedido em "Adicionar produto", lá embaixo.</div>`; return; }
       Object.assign(rasc, {itens:r.itens, cupom:r.cupom, entrega:r.entrega, endereco:r.endereco||rasc.endereco, km:r.km, pago_no_site:r.pagoNoSite, mensagem:txt,
         obs:[rasc.obs, ...r.obs].filter(Boolean).join(" · "), cliente:rasc.cliente||r.cliente});
       rasc.frete = r.frete!=null ? r.frete : 0;
@@ -544,12 +638,15 @@ function ligarEditar(id){
       telaEditar(id);
       const confere = r.total==null ? "" : Math.abs(r.total - k.total) < 0.05 ? `<div class="aviso ok">✓ Total confere com a mensagem: ${reais(r.total)}</div>` : `<div class="aviso">A mensagem dizia total ${reais(r.total)} e aqui deu ${reais(k.total)}. Pode ser preço que mudou no site. Confira.</div>`;
       const falta = r.frete==null && rasc.entrega==="entrega" ? `<div class="aviso">A mensagem não tinha frete calculado. Use o CEP abaixo para calcular.</div>` : "";
-      const nao = r.naoAchei.length ? `<div class="aviso">Não reconheci: ${r.naoAchei.map(esc).join(", ")}. Ajuste esses itens.</div>` : "";
-      $("#leitura").innerHTML = `<div class="aviso ok">✓ ${r.itens.length} ${r.itens.length===1?"item lido":"itens lidos"}. Falta só o nome e o WhatsApp do cliente.</div>${confere}${falta}${nao}`;
+      const nRev = rasc.itens.filter(i=>i.revisar).length + r.naoAchei.length;
+      const nao = nRev ? `<div class="aviso"><b>${nRev} ${nRev===1?"item precisa":"itens precisam"} de você</b> (marcados em laranja em Itens): escolha o que faltou.</div>` : "";
+      $("#leitura").innerHTML = `<div class="aviso ok">✓ ${r.itens.length} ${r.itens.length===1?"item lido":"itens lidos"}. Confira os itens e complete o nome e o WhatsApp do cliente.</div>${confere}${falta}${nao}`;
       $(".colar").open = true; $("#cli").focus();
     };
   }
   $("#salvar").onclick = async () => { lerCampos(); const p = rasc;
+    if(p.itens.some(i=>!itemCat(i.id)) && !confirm("Tem item sem produto escolhido (ele não entra na lista de compras). Salvar assim mesmo?")) return;
+    p.itens = p.itens.map(({revisar, aromaLido, lido, ...i})=>i);
     if(!p.itens.length){ aviso("Coloque pelo menos um item"); return; }
     if(!p.cliente.trim()){ aviso("Coloque o nome do cliente"); $("#cli").focus(); return; }
     const k = calcular(p);
