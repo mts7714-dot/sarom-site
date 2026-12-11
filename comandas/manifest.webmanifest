@@ -1,0 +1,10 @@
+{
+  "name": "SAROM Comandas",
+  "short_name": "Comandas",
+  "start_url": "/comandas/",
+  "scope": "/comandas/",
+  "display": "standalone",
+  "background_color": "#FFF8EC",
+  "theme_color": "#3E0202",
+  "icons": [{"src": "icone.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]
+}
