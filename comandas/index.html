@@ -15,16 +15,17 @@
 :root{--bordo:#3E0202;--bordo2:#5a1010;--ouro:#B98A3E;--creme:#FFF8EC;--creme2:#F6EBD6;--texto:#2b1a12;--suave:#7a6656;--linha:#e7d9c0;--ok:#2f7a3d;--alerta:#b5541c;--r:14px}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--creme);color:var(--texto);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--creme);color:var(--texto);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0}
 a{color:var(--bordo)}
-.topo{position:sticky;top:0;z-index:5;background:var(--bordo);color:#f5e6c8;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.fixo{position:sticky;top:0;z-index:5;box-shadow:0 2px 8px rgba(62,2,2,.08)}
+.topo{background:var(--bordo);color:#f5e6c8;display:flex;align-items:center;gap:10px;padding:calc(6px + env(safe-area-inset-top)) 16px 6px}
 .topo .marca{font-family:Georgia,serif;letter-spacing:.18em;font-size:20px;color:#f1d9a5}
 .topo .marca small{display:block;letter-spacing:.06em;font-size:11px;color:#d9b98a;font-family:system-ui,sans-serif}
 .topo .sair{margin-left:auto;background:none;border:1px solid #8a5a3a;color:#f1d9a5;border-radius:99px;padding:5px 12px;font-size:13px}
 main{max-width:760px;margin:0 auto;padding:14px}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fffdf8;border-top:1px solid var(--linha);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.nav{background:#fffdf8;border-bottom:1px solid var(--linha);display:flex;padding:4px}
 .nav a{flex:1;text-align:center;text-decoration:none;color:var(--suave);font-size:11.5px;padding:6px 0;border-radius:10px}
 .nav a i{display:block;font-style:normal;font-size:21px;line-height:1.1}
 .nav a{position:relative}
@@ -115,7 +116,7 @@ textarea{min-height:90px;resize:vertical}
 .login .sub{text-align:center;margin-bottom:18px}
 .pin{text-align:center;font-size:26px!important;letter-spacing:.5em;padding:12px!important}
 .erro{color:#a3261c;font-size:14px;margin-top:8px}
-#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b1a12;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b1a12;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
 .voltar{display:inline-block;margin-bottom:10px;text-decoration:none;color:var(--suave);font-size:14px}
 .demo{background:#ffe9a8;color:#5a3d00;text-align:center;font-size:12.5px;padding:4px}
@@ -446,9 +447,9 @@ const app = () => $("#app");
 const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["compras","🛒","Compras"],["financeiro","💰","Financeiro"],["mural","💬","Mural"]];
 function moldura(ativa, corpo){
   app().innerHTML = `${DEMO?`<div class="demo">Modo de teste: dados de exemplo, só neste aparelho</div>`:""}
-  <header class="topo"><div class="marca">SAROM<small>Comandas</small></div>${DEMO?"":`<button class="sair" id="sair">Sair</button>`}</header>
-  <main>${corpo}</main>
-  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}</a>`).join("")}</nav>`;
+  <div class="fixo"><header class="topo"><div class="marca">SAROM<small>Comandas</small></div>${DEMO?"":`<button class="sair" id="sair">Sair</button>`}</header>
+  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}</a>`).join("")}</nav></div>
+  <main>${corpo}</main>`;
   const s = $("#sair"); if(s) s.onclick = () => { guardarSessao(null); location.hash = ""; iniciar(); };
   scrollTo(0,0);
 }
