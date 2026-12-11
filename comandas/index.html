@@ -162,6 +162,7 @@ const STATUS = [
 const ST = id => STATUS.find(s=>s.id===id) || STATUS[0];
 const ABERTOS = ["novo","aguardando","pago","producao","pronto"];
 const A_PRODUZIR = ["novo","aguardando","pago","producao"];   // ainda não ficou pronto: entra na conta de insumos
+const aProduzir = p => A_PRODUZIR.includes(p.status) && !p.entregue_em;   // entregue mas ainda sem pagar: não entra
 
 /* ---------- utilidades ---------- */
 const $ = s => document.querySelector(s);
@@ -732,7 +733,7 @@ function explodir(){
       else add(r.ref, qtd*r.qtd*fator, r.unidade);
     });
   };
-  PEDIDOS.filter(p=>A_PRODUZIR.includes(p.status)).forEach(p=>p.itens.forEach(i=>{
+  PEDIDOS.filter(aProduzir).forEach(p=>p.itens.forEach(i=>{
     const chave = i.nome + "|" + [i.aroma,i.aroma2].filter(Boolean).join(" · ");
     produzir[chave] = produzir[chave] || {nome:i.nome, aroma:[i.aroma,i.aroma2].filter(Boolean).join(" · "), qtd:0}; produzir[chave].qtd += +i.qtd||0;
     if(!i.id){ semProduto.add(i.nome); return; }
@@ -746,7 +747,7 @@ function telaCompras(){
   const e = explodir();
   const est = n => +(INSUMOS.find(i=>i.nome===n)||{}).estoque || 0;
   const linhas = e.precisa.map(x=>({...x, est:est(x.nome), comprar:Math.max(0, x.qtd - est(x.nome))})).filter(x=>!soFalta || x.comprar>0);
-  const nPed = PEDIDOS.filter(p=>A_PRODUZIR.includes(p.status)).length;
+  const nPed = PEDIDOS.filter(aProduzir).length;
   moldura("compras", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0 0 4px">Produzir e comprar</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">🧪 Receitas</a></div>
     <p class="sub" style="margin:0 0 12px">Soma dos ${nPed} pedidos que ainda não ficaram prontos (novos, aguardando Pix, pagos e em produção).</p>
     ${e.faltaReceita.length ? `<div class="aviso"><b>A conta de insumos está incompleta.</b> Falta preencher na aba <a href="#receitas">Receitas</a>:<br>${e.faltaReceita.slice(0,6).map(esc).join("<br>")}${e.faltaReceita.length>6?`<br>e mais ${e.faltaReceita.length-6}…`:""}</div>` : ""}
