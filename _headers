@@ -1,0 +1,7 @@
+# Páginas sempre conferem a versão nova (preços atualizados em todos os aparelhos)
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/comandas/*
+  Cache-Control: public, max-age=0, must-revalidate
