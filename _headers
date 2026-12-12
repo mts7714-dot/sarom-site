@@ -1,4 +1,5 @@
 # Páginas sempre conferem a versão nova (preços atualizados em todos os aparelhos)
+# Atualizado em 12/12/2026 (republicação após liberar o plano do Netlify)
 /
   Cache-Control: public, max-age=0, must-revalidate
 /index.html
