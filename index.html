@@ -606,7 +606,7 @@
             <li>Uso externo. Guarde em local fresco e sem sol direto.</li>
           </ul></details>
         <details><summary>Vocês entregam onde? Quanto custa o frete?</summary>
-          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 74,99. Se preferir, pode retirar sem frete.</p></details>
+          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 74,99 para endereços até 14 km da gente. Se preferir, pode retirar sem frete.</p></details>
         <details><summary>Quais as formas de pagamento?</summary>
           <p>Pix ou cartão. Combinamos tudo pelo WhatsApp.</p></details>
         <details><summary>Qual o prazo?</summary>
@@ -740,8 +740,9 @@ const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cida
    porKm: valor cobrado por km rodado. minimo: frete mínimo. minimoAteKm: até essa distância cobra só o mínimo; acima dela, mínimo + porKm por km excedente.
    maxKm: distância máxima que entregamos (mais longe = combinar no WhatsApp).
    arredonda: arredonda o frete para cima, de 0,50 em 0,50.
-   gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis). */
-const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, onde: "São Paulo e região" };
+   gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis).
+   gratisAteKm: o frete grátis por valor só vale até essa distância; mais longe, cobra o frete normal (vale também para o cupom de frete grátis). */
+const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, gratisAteKm: 14, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
@@ -754,7 +755,7 @@ const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda:
    primeiraCompra: true = avisa que é só na primeira compra (a gente confere no WhatsApp) */
 const CUPONS = [
   {codigo:"BEMVINDO10", tipo:"porcento", valor:10, minimo:0, validoAte:"", texto:"10% de desconto na primeira compra", primeiraCompra:true},
-  {codigo:"FAMILIASAROM", tipo:"frete", valor:0, minimo:0, validoAte:"", texto:"frete grátis", primeiraCompra:false},
+  {codigo:"FAMILIASAROM", tipo:"frete", valor:0, minimo:0, validoAte:"", texto:"frete grátis até 14 km", primeiraCompra:false},
   {codigo:"ANACLARA", tipo:"porcento", valor:12, minimo:0, validoAte:"", texto:"12% de desconto", primeiraCompra:false},
 ];
 
@@ -1161,10 +1162,11 @@ function calcular(){
   const produtos = soma - desconto;
   const fixo = true, ret = retirada();
   const fora = !ret && !!destino && destino.km > FRETE.maxKm;
-  const gratis = !fora && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
+  const pertoGratis = !!destino && (FRETE.gratisAteKm==null || destino.km <= FRETE.gratisAteKm);
+  const gratis = !fora && pertoGratis && ((FRETE.gratisAcima!=null && produtos >= FRETE.gratisAcima) || !!(c && c.tipo==="frete"));
   const frete = ret || gratis ? 0 : destino && !fora ? valorFrete(destino.km) : null;
   const pendente = frete === null;
-  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, fora, pendente, frete, total: produtos + (frete||0)};
+  return {temValor, soma, desconto, produtos, cupom:c, erroCupom:r.erro, fixo, ret, gratis, fora, longeGratis: !!destino && !pertoGratis, pendente, frete, total: produtos + (frete||0)};
 }
 
 function mensagem(){
@@ -1174,7 +1176,7 @@ function mensagem(){
   let totais = "";
   if(k.temValor){
     totais = `\n\nProdutos: ${reais(k.soma)}`;
-    if(k.cupom) totais += `\nCupom ${k.cupom.codigo}${k.cupom.primeiraCompra?" (primeira compra)":""}: ${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}`;
+    if(k.cupom) totais += `\nCupom ${k.cupom.codigo}${k.cupom.primeiraCompra?" (primeira compra)":""}: ${k.cupom.tipo==="frete" ? (k.longeGratis ? `frete grátis só até ${FRETE.gratisAteKm} km` : "frete grátis") : "− "+reais(k.desconto)}`;
     if(k.pendente) totais += `\nTotal dos produtos: ${reais(k.produtos)}`;
     else totais += `\n${k.ret ? "Retirada (sem frete)" : k.gratis ? "Frete: grátis" : `Frete (${kmTxt(destino.km)}): ${reais(k.frete)}`}\nTotal: ${reais(k.total)}`;
   }
@@ -1270,7 +1272,7 @@ function atualizarLista(){
   $("#enviar").href = zapLink(mensagem());
   const k = calcular();
   $("#entrega").hidden = !lista.length;
-  $("#entrega-txt").textContent = `Entrega em ${FRETE.onde} (frete pela distância${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}`:""})`;
+  $("#entrega-txt").textContent = `Entrega em ${FRETE.onde} (frete pela distância${FRETE.gratisAcima!=null?`, grátis a partir de ${reais(FRETE.gratisAcima)}${FRETE.gratisAteKm!=null?` até ${FRETE.gratisAteKm} km`:""}`:""})`;
   $("#cep").hidden = k.ret;
   if(destino && document.activeElement !== $("#cep-cod")) $("#cep-cod").value = cepFmt(destino.cep);
   if(destino){
@@ -1278,7 +1280,8 @@ function atualizarLista(){
     st.className = "cep-end" + (k.fora ? " erro" : "");
     st.innerHTML = `${[destino.rua, destino.bairro, destino.cidade && `${destino.cidade}/${destino.uf}`].filter(Boolean).map(t=>t.replace(/</g,"&lt;")).join(" – ")}<br>`
       + (k.fora ? `Fica a ${kmTxt(destino.km)}, fora da nossa área de entrega (até ${FRETE.maxKm} km). Envie o pedido no WhatsApp que a gente vê como entregar, ou escolha retirar.`
-        : `<b>${kmTxt(destino.km)} · frete ${k.gratis ? "grátis" : reais(valorFrete(destino.km))}</b>`);
+        : `<b>${kmTxt(destino.km)} · frete ${k.gratis ? "grátis" : reais(valorFrete(destino.km))}</b>`
+          + (k.longeGratis && ((FRETE.gratisAcima!=null && k.produtos >= FRETE.gratisAcima) || (k.cupom && k.cupom.tipo==="frete")) ? `<br>O frete grátis vale até ${FRETE.gratisAteKm} km.` : ""));
     $("#cep-numero").value = destino.numero || ""; $("#cep-compl").value = destino.compl || "";
   }
   $("#cep-num").hidden = !destino || k.fora;
@@ -1286,16 +1289,16 @@ function atualizarLista(){
   if(document.activeElement !== $("#cupom-cod")) $("#cupom-cod").value = cupomAtual;
   msg.className = "cupom-msg" + (k.cupom ? " ok" : k.erroCupom ? " erro" : "");
   msg.textContent = !lista.length ? "" : k.cupom ? `Cupom ${k.cupom.codigo} aplicado: ${k.cupom.texto}.${k.cupom.primeiraCompra?" Válido só na primeira compra.":""}` : (k.erroCupom || "");
-  const mostraBarra = k.temValor && !k.ret && !k.fora && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
+  const mostraBarra = k.temValor && !k.ret && !k.fora && !k.longeGratis && FRETE.gratisAcima!=null && !(k.cupom && k.cupom.tipo==="frete");
   $("#progresso").hidden = !mostraBarra;
   if(mostraBarra){
     const falta = Math.max(0, Math.round((FRETE.gratisAcima - k.produtos)*100)/100);
     $("#progresso").classList.toggle("ok", falta===0);
-    $("#progresso-txt").textContent = falta===0 ? "Oba! Você ganhou frete grátis." : `Faltam ${reais(falta)} para o frete grátis`;
+    $("#progresso-txt").textContent = falta===0 ? (destino || FRETE.gratisAteKm==null ? "Oba! Você ganhou frete grátis." : `Frete grátis até ${FRETE.gratisAteKm} km. Digite o CEP para confirmar.`) : `Faltam ${reais(falta)} para o frete grátis`;
     $("#progresso-barra").style.width = Math.min(100, k.produtos/FRETE.gratisAcima*100) + "%";
   }
   $("#resumo").innerHTML = !k.temValor ? "" : `<div><span>Produtos</span><span>${reais(k.soma)}</span></div>`
-    + (k.cupom ? `<div class="desc"><span>Cupom ${k.cupom.codigo}</span><span>${k.cupom.tipo==="frete" ? "frete grátis" : "− "+reais(k.desconto)}</span></div>` : "")
+    + (k.cupom ? `<div class="desc"><span>Cupom ${k.cupom.codigo}</span><span>${k.cupom.tipo==="frete" ? (k.longeGratis ? `frete grátis só até ${FRETE.gratisAteKm} km` : "frete grátis") : "− "+reais(k.desconto)}</span></div>` : "")
     + `<div><span>Frete</span><span>${k.ret ? "retirada" : k.gratis ? "grátis" : k.fora ? "a combinar" : k.pendente ? "digite o CEP" : reais(k.frete)}</span></div>`;
   $("#lista-total").textContent = !k.temValor ? "" : !k.pendente ? `Total: ${reais(k.total)}` : `Total: ${reais(k.produtos)} + frete`;
   if(!k.temValor || k.pendente) pagarPix = false;
