@@ -563,7 +563,7 @@
       </div>
       <div class="infos">
         <div class="info-box"><div class="ic">📍</div><h4>Onde entregamos</h4><p>São Paulo capital e região.</p></div>
-        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 74,99.</p></div>
+        <div class="info-box"><div class="ic">🚚</div><h4>Frete</h4><p>Calculado pela distância: é só digitar o CEP na sua lista. Grátis nas compras a partir de R$ 84,99 para endereços até 14 km.</p></div>
         <div class="info-box"><div class="ic">🤝</div><h4>Retirada</h4><p>Também dá para retirar, sem frete. Combinamos o local e o horário.</p></div>
         <div class="info-box"><div class="ic">💳</div><h4>Pagamento</h4><p>Pix ou cartão.</p></div>
       </div>
@@ -606,7 +606,7 @@
             <li>Uso externo. Guarde em local fresco e sem sol direto.</li>
           </ul></details>
         <details><summary>Vocês entregam onde? Quanto custa o frete?</summary>
-          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 74,99 para endereços até 14 km da gente. Se preferir, pode retirar sem frete.</p></details>
+          <p>Entregamos em São Paulo capital e região. O frete é calculado pela distância: na sua lista, digite o CEP e o site mostra o valor na hora. Fica grátis nas compras a partir de R$ 84,99 para endereços até 14 km da gente. Se preferir, pode retirar sem frete.</p></details>
         <details><summary>Quais as formas de pagamento?</summary>
           <p>Pix ou cartão. Combinamos tudo pelo WhatsApp.</p></details>
         <details><summary>Qual o prazo?</summary>
@@ -742,7 +742,7 @@ const PIX = { chave: "78c67c93-7b0a-460e-85f1-27318a55c910", nome: "SAROM", cida
    arredonda: arredonda o frete para cima, de 0,50 em 0,50.
    gratisAcima: frete grátis a partir desse valor em produtos (null = sem frete grátis).
    gratisAteKm: o frete grátis por valor só vale até essa distância; mais longe, cobra o frete normal (vale também para o cupom de frete grátis). */
-const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 74.99, gratisAteKm: 14, onde: "São Paulo e região" };
+const FRETE = { porKm: 1.30, minimo: 4.00, minimoAteKm: 5, maxKm: 20, arredonda: 0.50, gratisAcima: 84.99, gratisAteKm: 14, onde: "São Paulo e região" };
 
 /* ===== CUPONS =====
    Para criar um cupom novo, copie uma linha e troque os campos:
