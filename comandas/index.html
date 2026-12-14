@@ -434,7 +434,8 @@ function calcular(p){
   return {soma:Math.round(soma*100)/100, desconto, produtos, frete, total:Math.round((produtos+frete)*100)/100, cupom:c};
 }
 function freteGratis(p, soma){ const c = CAT.CUPONS.find(x=>x.codigo===p.cupom); const F = CAT.FRETE;
-  return (c && c.tipo==="frete") || (F.gratisAcima!=null && soma >= F.gratisAcima && !(F.gratisAteKm!=null && p.km > F.gratisAteKm)); }
+  if(F.gratisAteKm!=null && p.km > F.gratisAteKm) return false;
+  return (c && c.tipo==="frete") || (F.gratisAcima!=null && soma >= F.gratisAcima); }
 
 function linhaItem(i){ const ar = [i.aroma, i.aroma2].filter(Boolean); const p = itemCat(i.id);
   const aromaTxt = p && p.aromas2 && ar.length===2 ? `vela ${ar[0]} · sabonetes ${ar[1]}` : ar.join(" · ");
