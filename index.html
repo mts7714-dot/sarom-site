@@ -972,11 +972,15 @@ const salvar = () => { try { localStorage.setItem("sarom-lista", JSON.stringify(
 
 function desenharFiltros(){
   // os produtos de Natal ficam no destaque "Presentes de Natal" (acima): não repetem aqui nem ganham aba própria
-  const cats = ["Todos", ...new Set(PRODUTOS.filter(p=>!p.natal).map(p=>p.cat)), ABA_KIT];
+  const cats = ["Todos", ...new Set(porCategoria(PRODUTOS.filter(p=>!p.natal)).map(p=>p.cat)), ABA_KIT];
   $("#filtros").innerHTML = cats.map(c=>`<button aria-pressed="${c===filtro}" data-c="${c}"${c===ABA_KIT?' class="kit-aba"':''}>${c===ABA_KIT?"✦ ":""}${c}</button>`).join("");
   $("#filtros").querySelectorAll("button").forEach(b=>b.onclick=()=>escolherFiltro(b.dataset.c));
 }
 const ABA_KIT = "Monte seu kit";
+// ordem das categorias em "Nossos produtos" (pedido do Matheus, 17/12: Linha Casa antes dos sabonetes)
+const ORDEM_CATS = ["Linha Casa", "Sabonetes", "Velas", "Kits presente"];
+const porCategoria = lst => lst.map((p,i)=>({p,i})).sort((a,b)=>{ const oa = ORDEM_CATS.indexOf(a.p.cat), ob = ORDEM_CATS.indexOf(b.p.cat);
+  return ((oa<0?99:oa) - (ob<0?99:ob)) || a.i - b.i; }).map(x=>x.p);
 function escolherFiltro(c){
   if(c===ABA_KIT) return abrirKit("kit");
   filtro = c; desenharFiltros();
@@ -1071,7 +1075,7 @@ const aromaPedido = (p, a, b) => p.aromas2 ? `vela ${a} · sabonetes ${b}` : a;
 const precoTxt = p => p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor";
 const zapConsulta = (p, a) => zapLink(`Olá! Tenho interesse na ${p.nome}${p.tam?` (${p.tam})`:""}${a?`, essência ${a},`:""} da SAROM. Qual o valor?`);
 function desenharProdutos(){
-  desenharCards($("#grade"), PRODUTOS.filter(p=>!p.natal && (filtro==="Todos"||p.cat===filtro)));
+  desenharCards($("#grade"), porCategoria(PRODUTOS.filter(p=>!p.natal && (filtro==="Todos"||p.cat===filtro))));
 }
 function desenharNatal(){
   desenharCards($("#grade-natal"), PRODUTOS.filter(p=>p.natal));
