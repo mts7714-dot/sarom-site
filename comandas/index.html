@@ -70,7 +70,7 @@ textarea{min-height:90px;resize:vertical}
 .bfeito.on{background:#e6f2e8;border-color:#7fb48a;color:#1f5e2b;font-weight:600}
 .prod{border-top:1px solid var(--linha);padding:10px 0}
 .prod:first-of-type{border-top:0}
-.prod summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+.prod > summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
 .prod summary::-webkit-details-marker{display:none}
 .prod summary .q{font-size:20px;font-family:Georgia,serif;color:var(--bordo);min-width:34px}
 .prod summary .seta{margin-left:auto;color:var(--suave)}
@@ -211,7 +211,7 @@ async function carregarCatalogo(){
   CAT.PRODUTOS.forEach(p=>[p.nome, nomeProduto(p), p.linha].forEach(n=>n && CAT.apelidos.push({n:norm(n), id:p.id})));
   [...CAT.KIT, ...CAT.KIT_SAB].forEach(g=>g.opcoes.forEach(o=>CAT.apelidos.push({n:norm(o.nome), id:o.id==="massageador"?"sab-massageador":o.id})));
   CAT.apelidos.sort((a,b)=>b.n.length-a.n.length);
-  CAT.nomesExtras = {"mini-sabonete":"Mini sabonete (dos kits)"};
+  CAT.nomesExtras = {"mini-sabonete":"Mini sabonete (dos kits)", "mini-arvore":"Mini sabonete árvore", "mini-boneco":"Mini sabonete boneco de neve"};
 }
 function nomeProduto(p){ const g = p.tam || ((p.linha||"").match(/\d+ (g|ml)/)||[])[0]; return p.nome + (g && !p.nome.includes(g) ? " · " + g : ""); }
 const itemCat = id => CAT.itens.find(i=>i.id===id);
@@ -280,6 +280,11 @@ const db = DEMO ? demoDb() : {
   salvarInsumos: l => rest("insumos?on_conflict=nome", {method:"POST", body:l, prefer:"resolution=merge-duplicates,return=representation"}),
   ajustes: () => rest("ajustes?select=*"),
   preparo: () => rest("preparo?select=*"),
+  moldes: () => rest("moldes?select=*&order=id"),
+  salvarMolde: m => m.id ? rest(`moldes?id=eq.${m.id}`, {method:"PATCH", body:semId(m)}).then(x=>x[0]) : rest("moldes", {method:"POST", body:semId(m)}).then(x=>x[0]),
+  apagarMolde: id => rest(`moldes?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
+  pecas: () => rest("pecas?select=*"),
+  salvarPeca: (componente, essencia, qtd) => rest("pecas?on_conflict=componente,essencia", {method:"POST", body:{componente, essencia, qtd}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarPreparo: (produto, texto) => rest("preparo?on_conflict=produto", {method:"POST", body:{produto, texto}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarAjuste: (chave, valor) => rest("ajustes?on_conflict=chave", {method:"POST", body:{chave, valor}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   souEquipe: () => rest("equipe?select=email").then(r=>r.length>0),
@@ -294,11 +299,12 @@ const db = DEMO ? demoDb() : {
 function semId(o){ const c = {...o}; delete c.id; delete c.criado_em; delete c.atualizado_em; return c; }
 
 /* ---------- estado ---------- */
-let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [], PREPARO = {};
+let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [], PREPARO = {}, MOLDES = [], PECAS = {};
 async function recarregar(){ let aj;
-  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj, prep] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[]), db.preparo().catch(()=>[])]);
+  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj, prep, MOLDES, pc] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[]), db.preparo().catch(()=>[]), db.moldes().catch(()=>[]), db.pecas().catch(()=>[])]);
   (aj||[]).forEach(a=>{ if(a.valor!=null) AJ[a.chave] = +a.valor; });
-  PREPARO = {}; (prep||[]).forEach(x=>{ PREPARO[x.produto] = x.texto||""; }); }
+  PREPARO = {}; (prep||[]).forEach(x=>{ PREPARO[x.produto] = x.texto||""; });
+  PECAS = {}; (pc||[]).forEach(x=>{ PECAS[x.componente+"|"+(x.essencia||"")] = +x.qtd||0; }); MOLDES = MOLDES||[]; }
 const pendMural = () => POSTS.filter(p=>!p.aprovado).length + COMENT.filter(c=>!c.aprovado).length;
 
 /* =========================================================
@@ -568,6 +574,7 @@ function telaPedido(id){
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>mudarStatus(p, b.dataset.st));
   document.querySelectorAll("[data-fe]").forEach(b=>b.onclick=async()=>{ const i = p.itens[+b.dataset.fe]; const tudo = (+i.feito||0) >= (+i.qtd||0);
     const itens = p.itens.map((x,n)=>n===+b.dataset.fe ? {...x, feito: tudo ? 0 : +x.qtd} : x);
+    try { await usarPecas(i, tudo ? -(+i.feito||0) : faltaFazer(i)); } catch(e){}
     try { const novo = await db.salvarPedido({...p, itens}); Object.assign(p, novo); aviso(tudo ? "Desmarcado" : "✓ Feito"); const y = scrollY; telaPedido(p.id); scrollTo(0,y); } catch(e){ aviso(e.message); } });
   $("#copiar-msg").onclick = () => copiar(mensagemPix(p), "Mensagem copiada");
   $("#copiar-pix").onclick = () => copiar(pix, "Código Pix copiado");
@@ -778,10 +785,51 @@ function htmlReceita(prod, aromas, qtd){
   return `<div class="receita">
     ${r.falta.length?`<div class="mini alerta" style="margin-bottom:6px">⚠ ${r.falta.map(esc).join("; ")}. Complete em <a href="#receitas">Fichas técnicas</a>.</div>`:""}
     ${r.comps.length?`<div class="mini" style="margin-bottom:4px">Leva: ${r.comps.map(c=>`${qtdTxt(c.qtd)} ${esc(c.nome)}${c.aroma?" ("+esc(c.aroma)+")":""}`).join(", ")}</div>`:""}
-    <table>${r.mp.length?`<tr class="grupo"><td colspan="2">Separar e pesar</td></tr>${r.mp.map(lin).join("")}`:""}
+    <table>${r.mp.length?`<tr class="grupo"><td colspan="2">Separar e pesar</td></tr>${r.mp.map(lin).join("")}${(()=>{ const t = r.mp.filter(l=>["g","ml"].includes(l.un)).reduce((s,l)=>s+l.qtd,0); return t ? `<tr><td><i>Peso total da massa</i></td><td class="n">≈ ${qtdReceita(t,"g")} g</td></tr>` : ""; })()}`:""}
       ${r.emb.length?`<tr class="grupo"><td colspan="2">Embalagem e acabamento</td></tr>${r.emb.map(lin).join("")}`:""}</table>
     ${prep?`<div class="mini" style="margin-top:8px"><b>Modo de preparo</b></div><p class="preparo">${esc(prep)}</p>`:`<p class="mini" style="margin:8px 0 0">Sem modo de preparo anotado. <a href="#receitas" data-abrir="${esc(prod)}">Escrever o passo a passo</a></p>`}
     <p class="mini" style="margin:6px 0 0">Quantidades já com a sobra do processo (5% em velas e Linha Casa).</p></div>`;
+}
+/* ---------- fornadas: peças que saem de um molde (ex.: forma de árvore com 9 cavidades) ---------- */
+const temMolde = id => MOLDES.some(m=>m.componente===id);
+const pecasProntas = (c, e) => +PECAS[c+"|"+(e||"")] || 0;
+// quantas peças de cada componente com molde um produto usa (desce pelos kits até achar o que tem molde)
+function pecasDe(prod, aromas, qtd, out={}, prof=0){
+  if(temMolde(prod)){ const k = prod+"|"+(aromas[0]||""); out[k] = (out[k]||0) + qtd; return out; }
+  if(prof>4) return out;
+  RECEITAS.filter(r=>r.produto===prod && r.tipo==="produto").forEach(r=>pecasDe(r.ref, [aromas[r.slot-1]||aromas[0]||""], qtd*(+r.qtd||0), out, prof+1));
+  return out;
+}
+function necessidadeFornadas(){
+  const need = {};
+  PEDIDOS.filter(aProduzir).forEach(p=>p.itens.forEach(i=>{ const f = faltaFazer(i); if(f>0 && i.id) pecasDe(i.id, [i.aroma||"", i.aroma2||""], f, need); }));
+  return Object.entries(need).map(([k,q])=>{ const [c,e] = k.split("|"); const pr = pecasProntas(c,e); return {c, e, precisa:q, prontas:pr, falta:Math.max(0, q-pr)}; })
+    .sort((a,b)=>nomeDe(a.c).localeCompare(nomeDe(b.c),"pt-BR")||a.e.localeCompare(b.e,"pt-BR"));
+}
+async function mudarPecas(c, e, delta){
+  const novo = Math.max(0, pecasProntas(c,e) + delta);
+  await db.salvarPeca(c, e||"", novo); PECAS[c+"|"+(e||"")] = novo;
+}
+// ao marcar um item como feito (montado), as peças prontas que ele usa saem da conta; ao desmarcar, voltam
+async function usarPecas(item, unidades){
+  if(!item.id || !unidades) return;
+  const usa = pecasDe(item.id, [item.aroma||"", item.aroma2||""], Math.abs(unidades));
+  for(const [k,q] of Object.entries(usa)){ const [c,e] = k.split("|"); await mudarPecas(c, e, unidades>0 ? -q : q); }
+}
+function cardFornadas(){
+  const nec = necessidadeFornadas();
+  if(!MOLDES.length && !nec.length) return "";
+  const linhas = nec.map((x,n)=>{ const ms = MOLDES.filter(m=>m.componente===x.c);
+    return `<div class="prod"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(nomeDe(x.c))}${x.e?` · ${esc(x.e)}`:""}</b>
+        <span class="mini" style="white-space:nowrap">${x.falta ? `faltam <b style="color:var(--bordo);font-size:15px">${x.falta}</b>` : `<b style="color:#1f5e2b">✓ completo</b>`}</span></div>
+      <div class="mini">Pedidos precisam de ${x.precisa} · prontas ${x.prontas} <button class="bfeito" style="margin:0 0 0 4px;padding:1px 9px" data-pm="${n}|-1" aria-label="Uma peça a menos">−</button><button class="bfeito" style="margin:0 0 0 4px;padding:1px 9px" data-pm="${n}|1" aria-label="Uma peça a mais">+</button></div>
+      ${x.falta ? ms.map(m=>{ const f = Math.ceil(x.falta/m.cavidades); return `<details style="margin-top:6px"><summary class="mini" style="cursor:pointer">🧁 <b>${esc(m.nome)}</b> (${m.cavidades} cavidades): <b>${f} ${f===1?"fornada":"fornadas"}</b>${f*m.cavidades>x.falta?`, sobram ${f*m.cavidades-x.falta}`:""}. Ver receita de 1 fornada</summary>
+          ${htmlReceita(x.c, [x.e], m.cavidades)}
+          <div class="botoes"><button class="btn verde" data-forn="${n}|${m.cavidades}">✓ Fiz 1 fornada (+${m.cavidades} peças)</button></div></details>`; }).join("") : ""}
+    </div>`; }).join("");
+  return `<div class="card"><h3>Fornadas</h3><p class="mini" style="margin:0 0 4px">Peças que saem dos moldes (como os mini sabonetes dos kits). Para cada uma: quantas faltam, quantas fornadas e a receita da forma cheia. Ao tocar em "Fiz 1 fornada", as peças entram como prontas e a conta do que falta já atualiza.</p>
+    ${nec.length ? linhas : `<p class="sub">Nenhum pedido em aberto usa peças de molde agora.</p>`}
+    <p class="mini" style="margin:8px 0 0"><a href="#receitas" onclick="recAba='moldes'">Ver ou cadastrar moldes</a></p></div>`;
 }
 let rapida = {prod:"", aroma:"", qtd:1};
 function telaProducao(){
@@ -791,6 +839,7 @@ function telaProducao(){
   const itR = itemCat(rapida.prod), arR = itR ? itR.aromas : [];
   moldura("producao", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Produção</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">✏️ Fichas técnicas</a></div>
     <p class="sub" style="margin:4px 0 12px">O que falta fazer dos pedidos em aberto, com a receita já na quantidade certa. Toque num item para ver a receita e marque ✓ quando terminar.</p>
+    ${cardFornadas()}
     <div class="card"><h3>Para fazer agora${total?` · ${total} ${total===1?"peça":"peças"}`:""}</h3>
       ${fila.length ? fila.map((x,n)=>`<details class="prod" ${n===0&&fila.length<=3?"open":""}><summary><span class="q">${x.qtd}x</span><span><b>${esc(x.nome)}</b><br><span class="sub">${esc(x.aroma||"sem essência")} · ${[...new Set(x.refs.map(r=>r.p))].map(p=>`nº ${p.id} ${esc((p.cliente||"").split(" ")[0])}`).join(", ")}</span></span><span class="seta">›</span></summary>
         ${x.id ? htmlReceita(x.id, x.aromas, x.qtd) : `<div class="aviso">Produto não reconhecido no pedido: escolha o produto em Editar.</div>`}
@@ -801,6 +850,11 @@ function telaProducao(){
       <div class="linha2" style="margin-top:6px">${arR.length?`<select id="rp-ess"><option value="">Essência…</option>${arR.map(a=>`<option ${a===rapida.aroma?"selected":""}>${esc(a)}</option>`).join("")}</select>`:`<span></span>`}
         <div style="display:flex;align-items:center;gap:6px"><input id="rp-q" type="text" inputmode="numeric" value="${rapida.qtd}" style="width:70px;text-align:right"> <span class="sub">peças</span></div></div>
       <div id="rp-res">${rapida.prod ? htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd) : ""}</div></div>`);
+  const nec = necessidadeFornadas(), redesenha = () => { const y = scrollY; const abertos = [...document.querySelectorAll("details[open] [data-forn]")].map(b=>b.dataset.forn); telaProducao(); abertos.forEach(k=>{ const b = document.querySelector(`[data-forn="${k}"]`); if(b) b.closest("details").open = true; }); scrollTo(0,y); };
+  document.querySelectorAll("[data-forn]").forEach(b=>b.onclick=async()=>{ const [n, cav] = b.dataset.forn.split("|"); const x = nec[+n];
+    try { await mudarPecas(x.c, x.e, +cav); aviso(`✓ +${cav} ${nomeDe(x.c)}${x.e?" "+x.e:""}`); redesenha(); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-pm]").forEach(b=>b.onclick=async()=>{ const [n, d] = b.dataset.pm.split("|"); const x = nec[+n];
+    try { await mudarPecas(x.c, x.e, +d); redesenha(); } catch(e){ aviso(e.message); } });
   document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>{ const [n, quanto] = b.dataset.fz.split("|"); marcarFeito(fila[+n], quanto==="all" ? Infinity : 1); });
   const upd = () => { rapida.prod = $("#rp-prod").value; rapida.aroma = $("#rp-ess") ? $("#rp-ess").value : ""; rapida.qtd = Math.max(1, Math.round(num($("#rp-q").value)||1)); };
   $("#rp-prod").onchange = () => { upd(); rapida.aroma = ""; const y = scrollY; telaProducao(); scrollTo(0,y); };
@@ -817,6 +871,7 @@ async function marcarFeito(x, quanto){
     const prontos = [];
     for(const [p, lst] of porPedido){
       const itens = p.itens.map((i,n)=>{ const m = lst.find(z=>z.n===n); return m ? {...i, feito: Math.min(+i.qtd, (+i.feito||0) + m.t)} : i; });
+      for(const m of lst) await usarPecas(p.itens[m.n], m.t);
       const novo = await db.salvarPedido({...p, itens}); Object.assign(p, novo);
       if(p.itens.every(i=>faltaFazer(i)<=0)) prontos.push(p);
     }
@@ -927,9 +982,10 @@ const corMargem = v => v>=0.5 ? "var(--ok)" : v>=0.3 ? "#b07d12" : "#a3261c";
 /* ---------- receitas e custos dos insumos ---------- */
 let recAba = "receitas";
 function telaReceitas(){
-  const abas = `<div class="chips"><button class="chip ${recAba==="receitas"?"on":""}" data-ra="receitas">Fichas técnicas</button><button class="chip ${recAba==="insumos"?"on":""}" data-ra="insumos">Custos <b>${INSUMOS.length}</b></button><button class="chip ${recAba==="estoque"?"on":""}" data-ra="estoque">Estoque${acabando().length?` <b style="background:#c2861a;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px">${acabando().length}</b>`:""}</button></div>`;
+  const abas = `<div class="chips"><button class="chip ${recAba==="receitas"?"on":""}" data-ra="receitas">Fichas técnicas</button><button class="chip ${recAba==="insumos"?"on":""}" data-ra="insumos">Custos <b>${INSUMOS.length}</b></button><button class="chip ${recAba==="estoque"?"on":""}" data-ra="estoque">Estoque${acabando().length?` <b style="background:#c2861a;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px">${acabando().length}</b>`:""}</button><button class="chip ${recAba==="moldes"?"on":""}" data-ra="moldes">Moldes <b>${MOLDES.length}</b></button></div>`;
   if(recAba==="insumos") return telaCustosInsumos(abas);
   if(recAba==="estoque") return telaEstoque(abas);
+  if(recAba==="moldes") return telaMoldes(abas);
   const ordem = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto), ...NOVAS_FICHAS])];
   const vazias = RECEITAS.filter(r=>r.tipo!=="produto" && (r.qtd==null || r.qtd==="")).length;
   const linhaCusto = r => { if(r.qtd==null||r.qtd==="") return ""; if(r.tipo==="produto"){ const c = custoProduto(r.ref).custo; return c==null?"":reais(c*r.qtd); }
@@ -1005,6 +1061,27 @@ function telaCustosInsumos(abas){
     const ex = insumoPorNome(nome); await salvarI({nome, unidade:$("#ni-un").value, estoque: ex ? +ex.estoque||0 : 0, custo:num($("#ni-custo").value)}); telaReceitas(); };
 }
 
+function telaMoldes(abas){
+  const fichas = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto)])].filter(id=>RECEITAS.some(r=>r.produto===id));
+  moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
+    <p class="sub" style="margin:0 0 12px">As formas que vocês usam e quantas peças cabem em cada uma. Com isso a Produção mostra as fornadas e a receita da forma cheia.</p>
+    <div class="card">${MOLDES.length ? MOLDES.map(m=>`<div class="rec" style="grid-template-columns:1fr 70px 28px"><div class="nm">${esc(m.nome)}<small>faz: ${esc(nomeDe(m.componente))}</small></div>
+        <input type="text" inputmode="numeric" data-mc="${m.id}" value="${m.cavidades}" aria-label="Cavidades"><button data-md="${m.id}" aria-label="Apagar">×</button></div>`).join("") : `<p class="sub">Nenhum molde ainda.</p>`}
+      <p class="mini">O número é a quantidade de cavidades (peças por fornada).</p></div>
+    <div class="card"><h3>Novo molde</h3>
+      <input type="text" id="mo-nome" placeholder="Nome (ex.: Forma retangular 90 g)">
+      <div class="linha2" style="margin-top:6px"><select id="mo-comp">${fichas.map(id=>`<option value="${esc(id)}">${esc(nomeDe(id))}</option>`).join("")}</select>
+        <input type="text" inputmode="numeric" id="mo-cav" placeholder="Cavidades"></div>
+      <button class="btn cheio" id="mo-ok" style="margin-top:8px">Adicionar molde</button></div>`);
+  ligarAbasRec();
+  document.querySelectorAll("[data-mc]").forEach(inp=>inp.onchange=async()=>{ const m = MOLDES.find(x=>x.id==inp.dataset.mc), v = Math.round(num(inp.value));
+    if(!(v>0)){ aviso("Número de cavidades inválido"); return; } try { Object.assign(m, await db.salvarMolde({...m, cavidades:v})); aviso("Salvo"); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-md]").forEach(b=>b.onclick=async()=>{ if(!confirm("Apagar este molde?")) return;
+    try { await db.apagarMolde(+b.dataset.md); MOLDES = MOLDES.filter(x=>x.id!=b.dataset.md); telaReceitas(); } catch(e){ aviso(e.message); } });
+  $("#mo-ok").onclick = async () => { const nome = $("#mo-nome").value.trim(), cav = Math.round(num($("#mo-cav").value));
+    if(!nome || !(cav>0)){ aviso("Coloque o nome e as cavidades"); return; }
+    try { MOLDES.push(await db.salvarMolde({nome, cavidades:cav, componente:$("#mo-comp").value})); aviso("Molde adicionado"); telaReceitas(); } catch(e){ aviso(e.message); } };
+}
 function telaEstoque(abas){
   const lista = INSUMOS.filter(i=>!/\(média\)/.test(i.nome)).sort((a,b)=>{ const fa = acabando().includes(a), fb = acabando().includes(b); return (fb-fa) || a.nome.localeCompare(b.nome,"pt-BR"); });
   moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
@@ -1248,7 +1325,7 @@ document.addEventListener("visibilitychange", async () => { if(document.visibili
 
 /* ---------- modo de teste (?demo) ---------- */
 function demoDb(){
-  const K = "sarom-comandas-demo-5";
+  const K = "sarom-comandas-demo-6";
   let d; try { d = JSON.parse(localStorage.getItem(K)); } catch(e) {}
   const salvarD = () => localStorage.setItem(K, JSON.stringify(d));
   const agora = Date.now(), h = n => new Date(agora - n*3600e3).toISOString();
@@ -1267,7 +1344,7 @@ function demoDb(){
         itens:[{id:"mini-vela-natal",nome:"Mini vela de Natal · 20 g",aroma:"Capim-Limão",aroma2:"",qtd:3,preco:20,obs:""}], produtos:60, cupom:"FAMILIASAROM", desconto:0, frete:0, total:60, pago_no_site:false, obs:"", mensagem:""},
       {id:5, criado_em:h(140), status:"entregue", cliente:"Patrícia Rocha", whats:"11 95555-0001", entrega:"entrega", endereco:"Rua Itapaiúna, 300 – CEP 05707-001", km:8.5,
         itens:[{id:"sabonete",nome:"Sabonete 90 g",aroma:"Morango",aroma2:"",qtd:3,preco:9.99,obs:""},{id:"sab-massageador",nome:"Sabonete Massageador",aroma:"Maracujá",aroma2:"",qtd:1,preco:12,obs:""}], produtos:41.97, cupom:"", desconto:0, frete:8.5, total:50.47, pago_no_site:true, obs:"", mensagem:""},
-    ], receitas:[], insumos:[{"nome": "Cera de coco", "unidade": "g", "estoque": 1800, "minimo": 500, "custo": 0.03714}, {"nome": "Base glicerinada", "unidade": "g", "estoque": 350, "minimo": 500, "custo": 0.0256125}, {"nome": "Lauril líquido", "unidade": "ml", "estoque": 400, "minimo": 100, "custo": 0.03738}, {"nome": "Essência (média) · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.15464126984126983}, {"nome": "Essência (média) · vela", "unidade": "ml", "estoque": 0, "custo": 0.181}, {"nome": "Essência (média) · casa", "unidade": "ml", "estoque": 0, "custo": 0.182}, {"nome": "Essência Morango · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.144}, {"nome": "Essência Peony Garden · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Flor de Cerejeira · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.189}, {"nome": "Essência Camomila · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Lavanda · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.17}, {"nome": "Essência Maçã com Canela · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Masculino · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.098675}, {"nome": "Base perfume", "unidade": "ml", "estoque": 0, "custo": 0.0166}, {"nome": "Água desmineralizada", "unidade": "ml", "estoque": 0, "custo": 0.005895}, {"nome": "Corante líquido de vela", "unidade": "gota", "estoque": 0, "custo": 0.0077}, {"nome": "Pote de vidro 40 ml com tampa", "unidade": "un", "estoque": 14, "minimo": 10, "custo": 1.184}, {"nome": "Lata 20 g", "unidade": "un", "estoque": 0, "custo": 0.4}, {"nome": "Vaso de gesso 8x8 (impermeabilizado)", "unidade": "un", "estoque": 0, "custo": 3.073}, {"nome": "Pavio 10 cm", "unidade": "un", "estoque": 60, "minimo": 20, "custo": 0.182}, {"nome": "Pavio de madeira", "unidade": "un", "estoque": 0, "custo": 0.73}, {"nome": "Ilhós", "unidade": "un", "estoque": 0, "custo": 0.036}, {"nome": "Adesivo de segurança", "unidade": "un", "estoque": 0, "custo": 0.58125}, {"nome": "Etiqueta", "unidade": "un", "estoque": 40, "minimo": 30, "custo": 0.07571428571428572}, {"nome": "Filme para sabonete", "unidade": "m", "estoque": 0, "custo": 0.13175}, {"nome": "Saquinho de embalagem", "unidade": "un", "estoque": 0, "custo": 0.498}, {"nome": "Saquinho de organza", "unidade": "un", "estoque": 3, "minimo": 10, "custo": 0.4313}, {"nome": "Tag SAROM com cordão", "unidade": "un", "estoque": 0, "custo": 0.4475}, {"nome": "Sacola kraft grande", "unidade": "un", "estoque": 0, "custo": 0.6499}, {"nome": "Sacola kraft mini", "unidade": "un", "estoque": 0, "custo": 0.5216}, {"nome": "Adesivo Feliz Natal", "unidade": "un", "estoque": 0, "custo": 0.179}, {"nome": "Cartão postal de Natal", "unidade": "un", "estoque": 0, "custo": 2}, {"nome": "Vidro âmbar 150 ml", "unidade": "un", "estoque": 0, "custo": 1.7592}, {"nome": "Tampa de alumínio com furo", "unidade": "un", "estoque": 0, "custo": 0.338}, {"nome": "Vareta de madeira", "unidade": "un", "estoque": 0, "custo": 0.084}, {"nome": "Rótulo do difusor", "unidade": "un", "estoque": 0, "custo": 0.04}, {"nome": "Vidro âmbar 200 ml", "unidade": "un", "estoque": 0, "custo": 1}, {"nome": "Válvula gatilho", "unidade": "un", "estoque": 0, "custo": 1.25}, {"nome": "Rótulo do home spray", "unidade": "un", "estoque": 0, "custo": 0.06857142857142857}],
+    ], receitas:[], insumos:[{"nome": "Cera de coco", "unidade": "g", "estoque": 1800, "minimo": 500, "custo": 0.03714}, {"nome": "Base glicerinada", "unidade": "g", "estoque": 350, "minimo": 500, "custo": 0.0256125}, {"nome": "Base glicerinada transparente", "unidade": "g", "estoque": 0, "custo": 0.0256125}, {"nome": "Base glicerinada branca", "unidade": "g", "estoque": 0, "custo": 0.0256125}, {"nome": "Lauril líquido", "unidade": "ml", "estoque": 400, "minimo": 100, "custo": 0.03738}, {"nome": "Essência (média) · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.15464126984126983}, {"nome": "Essência (média) · vela", "unidade": "ml", "estoque": 0, "custo": 0.181}, {"nome": "Essência (média) · casa", "unidade": "ml", "estoque": 0, "custo": 0.182}, {"nome": "Essência Morango · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.144}, {"nome": "Essência Peony Garden · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Flor de Cerejeira · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.189}, {"nome": "Essência Camomila · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Lavanda · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.17}, {"nome": "Essência Maçã com Canela · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.23866666666666664}, {"nome": "Essência Masculino · sabonete", "unidade": "ml", "estoque": 0, "custo": 0.098675}, {"nome": "Base perfume", "unidade": "ml", "estoque": 0, "custo": 0.0166}, {"nome": "Água desmineralizada", "unidade": "ml", "estoque": 0, "custo": 0.005895}, {"nome": "Corante líquido de vela", "unidade": "gota", "estoque": 0, "custo": 0.0077}, {"nome": "Pote de vidro 40 ml com tampa", "unidade": "un", "estoque": 14, "minimo": 10, "custo": 1.184}, {"nome": "Lata 20 g", "unidade": "un", "estoque": 0, "custo": 0.4}, {"nome": "Vaso de gesso 8x8 (impermeabilizado)", "unidade": "un", "estoque": 0, "custo": 3.073}, {"nome": "Pavio 10 cm", "unidade": "un", "estoque": 60, "minimo": 20, "custo": 0.182}, {"nome": "Pavio de madeira", "unidade": "un", "estoque": 0, "custo": 0.73}, {"nome": "Ilhós", "unidade": "un", "estoque": 0, "custo": 0.036}, {"nome": "Adesivo de segurança", "unidade": "un", "estoque": 0, "custo": 0.58125}, {"nome": "Etiqueta", "unidade": "un", "estoque": 40, "minimo": 30, "custo": 0.07571428571428572}, {"nome": "Filme para sabonete", "unidade": "m", "estoque": 0, "custo": 0.13175}, {"nome": "Saquinho de embalagem", "unidade": "un", "estoque": 0, "custo": 0.498}, {"nome": "Saquinho de organza", "unidade": "un", "estoque": 3, "minimo": 10, "custo": 0.4313}, {"nome": "Tag SAROM com cordão", "unidade": "un", "estoque": 0, "custo": 0.4475}, {"nome": "Sacola kraft grande", "unidade": "un", "estoque": 0, "custo": 0.6499}, {"nome": "Sacola kraft mini", "unidade": "un", "estoque": 0, "custo": 0.5216}, {"nome": "Adesivo Feliz Natal", "unidade": "un", "estoque": 0, "custo": 0.179}, {"nome": "Cartão postal de Natal", "unidade": "un", "estoque": 0, "custo": 2}, {"nome": "Vidro âmbar 150 ml", "unidade": "un", "estoque": 0, "custo": 1.7592}, {"nome": "Tampa de alumínio com furo", "unidade": "un", "estoque": 0, "custo": 0.338}, {"nome": "Vareta de madeira", "unidade": "un", "estoque": 0, "custo": 0.084}, {"nome": "Rótulo do difusor", "unidade": "un", "estoque": 0, "custo": 0.04}, {"nome": "Vidro âmbar 200 ml", "unidade": "un", "estoque": 0, "custo": 1}, {"nome": "Válvula gatilho", "unidade": "un", "estoque": 0, "custo": 1.25}, {"nome": "Rótulo do home spray", "unidade": "un", "estoque": 0, "custo": 0.06857142857142857}],
     lanc:[{id:1,data:"2026-11-01",tipo:"investimento",descricao:"Capital inicial",categoria:"",quem:"Matheus",valor:3000},
       {id:2,data:"2026-11-02",tipo:"gasto",descricao:"Primeira compra de insumos",categoria:"Insumos",quem:"",valor:962.54},
       {id:3,data:"2026-11-20",tipo:"gasto",descricao:"Potes de vidro e latinhas",categoria:"Embalagem",quem:"",valor:180},
@@ -1294,6 +1371,12 @@ function demoDb(){
     salvarInsumos: l => { const out = l.map(i=>{ const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); return n; }); salvarD(); return fila(out); },
     ajustes: () => fila(Object.entries(d.aj||{}).map(([chave,valor])=>({chave,valor}))),
     preparo: () => fila(Object.entries(d.prep||{}).map(([produto,texto])=>({produto,texto}))),
+    moldes: () => fila(d.moldes || (d.moldes = [{id:1,nome:"Forma árvore de Natal",cavidades:9,componente:"mini-arvore"},{id:2,nome:"Forma boneco de neve",cavidades:12,componente:"mini-boneco"}])),
+    salvarMolde: m => { d.moldes = d.moldes||[]; if(m.id){ const i = d.moldes.findIndex(x=>x.id===m.id); d.moldes[i] = {...d.moldes[i], ...m}; salvarD(); return fila(d.moldes[i]); }
+      const n = {...m, id:Math.max(0,...d.moldes.map(x=>x.id))+1}; d.moldes.push(n); salvarD(); return fila(n); },
+    apagarMolde: id => { d.moldes = (d.moldes||[]).filter(x=>x.id!=id); salvarD(); return fila(null); },
+    pecas: () => fila(Object.entries(d.pecas||{}).map(([k,qtd])=>{ const [componente, essencia] = k.split("|"); return {componente, essencia, qtd}; })),
+    salvarPeca: (componente, essencia, qtd) => { d.pecas = d.pecas||{}; d.pecas[componente+"|"+essencia] = qtd; salvarD(); return fila({componente, essencia, qtd}); },
     salvarPreparo: (produto, texto) => { d.prep = d.prep||{}; d.prep[produto] = texto; salvarD(); return fila({produto,texto}); },
     salvarAjuste: (chave, valor) => { d.aj = d.aj||{}; d.aj[chave] = valor; salvarD(); return fila({chave,valor}); },
     souEquipe: () => Promise.resolve(true),
@@ -1306,7 +1389,7 @@ function demoDb(){
   };
 }
 function demoReceitas(){ return [
-["sabonete", "insumo", "Base glicerinada", 90, "g", 1],["sabonete", "essencia", "sabonete", 1.8, "ml", 1],["sabonete", "insumo", "Lauril líquido", 0.9, "ml", 1],["sabonete", "insumo", "Filme para sabonete", 0.35, "m", 1],["sabonete", "insumo", "Etiqueta", 1, "un", 1],["sabonete", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["sab-massageador", "insumo", "Base glicerinada", 90, "g", 1],["sab-massageador", "essencia", "sabonete", 1.8, "ml", 1],["sab-massageador", "insumo", "Lauril líquido", 0.9, "ml", 1],["sab-massageador", "insumo", "Filme para sabonete", 0.35, "m", 1],["sab-massageador", "insumo", "Etiqueta", 1, "un", 1],["sab-massageador", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["mini-sabonete", "insumo", "Base glicerinada", 10, "g", 1],["mini-sabonete", "essencia", "sabonete", 0.2, "ml", 1],["mini-sabonete", "insumo", "Lauril líquido", 0.1, "ml", 1],["kit-lembrancinha", "produto", "mini-sabonete", 6, "un", 1],["kit-lembrancinha", "insumo", "Saquinho de organza", 1, "un", 1],["kit-lembrancinha", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "produto", "mini-sabonete", 6, "un", 1],["kit-natal", "insumo", "Saquinho de organza", 1, "un", 1],["kit-natal", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela40", "insumo", "Cera de coco", 31.5, "g", 1],["vela40", "essencia", "vela", 3.5, "ml", 1],["vela40", "insumo", "Corante líquido de vela", 1, "gota", 1],["vela40", "insumo", "Pote de vidro 40 ml com tampa", 1, "un", 1],["vela40", "insumo", "Pavio 10 cm", 1, "un", 1],["vela40", "insumo", "Ilhós", 1, "un", 1],["vela40", "insumo", "Adesivo de segurança", 1, "un", 1],["vela40", "insumo", "Etiqueta", 1, "un", 1],["mini", "insumo", "Cera de coco", 15.3, "g", 1],["mini", "essencia", "vela", 1.7, "ml", 1],["mini", "insumo", "Corante líquido de vela", 0.49, "gota", 1],["mini", "insumo", "Lata 20 g", 1, "un", 1],["mini", "insumo", "Pavio 10 cm", 1, "un", 1],["mini", "insumo", "Ilhós", 1, "un", 1],["mini", "insumo", "Adesivo de segurança", 1, "un", 1],["mini", "insumo", "Etiqueta", 1, "un", 1],["mini-vela-natal", "insumo", "Cera de coco", 18, "g", 1],["mini-vela-natal", "essencia", "vela", 2, "ml", 1],["mini-vela-natal", "insumo", "Corante líquido de vela", 0.57, "gota", 1],["mini-vela-natal", "insumo", "Pavio 10 cm", 1, "un", 1],["mini-vela-natal", "insumo", "Cartão postal de Natal", 1, "un", 1],["mini-vela-natal", "insumo", "Saquinho de organza", 1, "un", 1],["mini-vela-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela-natal-120", "insumo", "Cera de coco", 100, "g", 1],["vela-natal-120", "essencia", "vela", 10, "ml", 1],["vela-natal-120", "insumo", "Corante líquido de vela", 3.14, "gota", 1],["vela-natal-120", "insumo", "Vaso de gesso 8x8 (impermeabilizado)", 1, "un", 1],["vela-natal-120", "insumo", "Pavio de madeira", 1, "un", 1],["vela-natal-120", "insumo", "Ilhós", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo de segurança", 1, "un", 1],["vela-natal-120", "insumo", "Etiqueta", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "vela-natal-120", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "kit-lembrancinha", 1, "un", 2],["kit-natal-vela-sabonete", "insumo", "Sacola kraft grande", 1, "un", 1],["difusor", "essencia", "casa", 31.6, "ml", 1],["difusor", "insumo", "Base perfume", 113.76, "ml", 1],["difusor", "insumo", "Água desmineralizada", 12.64, "ml", 1],["difusor", "insumo", "Vidro âmbar 150 ml", 1, "un", 1],["difusor", "insumo", "Tampa de alumínio com furo", 1, "un", 1],["difusor", "insumo", "Vareta de madeira", 5, "un", 1],["difusor", "insumo", "Rótulo do difusor", 1, "un", 1],["spray", "essencia", "casa", 17.2, "ml", 1],["spray", "insumo", "Base perfume", 146.2, "ml", 1],["spray", "insumo", "Água desmineralizada", 51.6, "ml", 1],["spray", "insumo", "Vidro âmbar 200 ml", 1, "un", 1],["spray", "insumo", "Válvula gatilho", 1, "un", 1],["spray", "insumo", "Rótulo do home spray", 1, "un", 1],["kit-casa", "produto", "difusor", 1, "un", 1],["kit-casa", "produto", "spray", 1, "un", 1],["kit-casa", "insumo", "Sacola kraft grande", 1, "un", 1],["kit-casa", "insumo", "Tag SAROM com cordão", 1, "un", 1]
+["sabonete", "insumo", "Base glicerinada", 87.3, "g", 1],["sabonete", "essencia", "sabonete", 1.8, "ml", 1],["sabonete", "insumo", "Lauril líquido", 0.9, "ml", 1],["sabonete", "insumo", "Filme para sabonete", 0.35, "m", 1],["sabonete", "insumo", "Etiqueta", 1, "un", 1],["sabonete", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["sab-massageador", "insumo", "Base glicerinada", 87.3, "g", 1],["sab-massageador", "essencia", "sabonete", 1.8, "ml", 1],["sab-massageador", "insumo", "Lauril líquido", 0.9, "ml", 1],["sab-massageador", "insumo", "Filme para sabonete", 0.35, "m", 1],["sab-massageador", "insumo", "Etiqueta", 1, "un", 1],["sab-massageador", "insumo", "Saquinho de embalagem", 0.25, "un", 1],["mini-sabonete", "insumo", "Base glicerinada", 9.7, "g", 1],["mini-sabonete", "essencia", "sabonete", 0.2, "ml", 1],["mini-sabonete", "insumo", "Lauril líquido", 0.1, "ml", 1],["kit-lembrancinha", "produto", "mini-sabonete", 6, "un", 1],["kit-lembrancinha", "insumo", "Saquinho de organza", 1, "un", 1],["kit-lembrancinha", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "produto", "mini-arvore", 3, "un", 1],["kit-natal", "produto", "mini-boneco", 3, "un", 1],["mini-arvore", "insumo", "Base glicerinada transparente", 9.7, "g", 1],["mini-arvore", "essencia", "sabonete", 0.2, "ml", 1],["mini-arvore", "insumo", "Lauril líquido", 0.1, "ml", 1],["mini-boneco", "insumo", "Base glicerinada branca", 9.7, "g", 1],["mini-boneco", "essencia", "sabonete", 0.2, "ml", 1],["mini-boneco", "insumo", "Lauril líquido", 0.1, "ml", 1],["kit-natal", "insumo", "Saquinho de organza", 1, "un", 1],["kit-natal", "insumo", "Tag SAROM com cordão", 1, "un", 1],["kit-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela40", "insumo", "Cera de coco", 31.5, "g", 1],["vela40", "essencia", "vela", 3.5, "ml", 1],["vela40", "insumo", "Corante líquido de vela", 1, "gota", 1],["vela40", "insumo", "Pote de vidro 40 ml com tampa", 1, "un", 1],["vela40", "insumo", "Pavio 10 cm", 1, "un", 1],["vela40", "insumo", "Ilhós", 1, "un", 1],["vela40", "insumo", "Adesivo de segurança", 1, "un", 1],["vela40", "insumo", "Etiqueta", 1, "un", 1],["mini", "insumo", "Cera de coco", 15.3, "g", 1],["mini", "essencia", "vela", 1.7, "ml", 1],["mini", "insumo", "Corante líquido de vela", 0.49, "gota", 1],["mini", "insumo", "Lata 20 g", 1, "un", 1],["mini", "insumo", "Pavio 10 cm", 1, "un", 1],["mini", "insumo", "Ilhós", 1, "un", 1],["mini", "insumo", "Adesivo de segurança", 1, "un", 1],["mini", "insumo", "Etiqueta", 1, "un", 1],["mini-vela-natal", "insumo", "Cera de coco", 18, "g", 1],["mini-vela-natal", "essencia", "vela", 2, "ml", 1],["mini-vela-natal", "insumo", "Corante líquido de vela", 0.57, "gota", 1],["mini-vela-natal", "insumo", "Pavio 10 cm", 1, "un", 1],["mini-vela-natal", "insumo", "Cartão postal de Natal", 1, "un", 1],["mini-vela-natal", "insumo", "Saquinho de organza", 1, "un", 1],["mini-vela-natal", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["vela-natal-120", "insumo", "Cera de coco", 100, "g", 1],["vela-natal-120", "essencia", "vela", 10, "ml", 1],["vela-natal-120", "insumo", "Corante líquido de vela", 3.14, "gota", 1],["vela-natal-120", "insumo", "Vaso de gesso 8x8 (impermeabilizado)", 1, "un", 1],["vela-natal-120", "insumo", "Pavio de madeira", 1, "un", 1],["vela-natal-120", "insumo", "Ilhós", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo de segurança", 1, "un", 1],["vela-natal-120", "insumo", "Etiqueta", 1, "un", 1],["vela-natal-120", "insumo", "Adesivo Feliz Natal", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "vela-natal-120", 1, "un", 1],["kit-natal-vela-sabonete", "produto", "kit-natal", 1, "un", 2],["kit-natal-vela-sabonete", "insumo", "Sacola kraft grande", 1, "un", 1],["difusor", "essencia", "casa", 31.6, "ml", 1],["difusor", "insumo", "Base perfume", 113.76, "ml", 1],["difusor", "insumo", "Água desmineralizada", 12.64, "ml", 1],["difusor", "insumo", "Vidro âmbar 150 ml", 1, "un", 1],["difusor", "insumo", "Tampa de alumínio com furo", 1, "un", 1],["difusor", "insumo", "Vareta de madeira", 5, "un", 1],["difusor", "insumo", "Rótulo do difusor", 1, "un", 1],["spray", "essencia", "casa", 17.2, "ml", 1],["spray", "insumo", "Base perfume", 146.2, "ml", 1],["spray", "insumo", "Água desmineralizada", 51.6, "ml", 1],["spray", "insumo", "Vidro âmbar 200 ml", 1, "un", 1],["spray", "insumo", "Válvula gatilho", 1, "un", 1],["spray", "insumo", "Rótulo do home spray", 1, "un", 1],["kit-casa", "produto", "difusor", 1, "un", 1],["kit-casa", "produto", "spray", 1, "un", 1],["kit-casa", "insumo", "Sacola kraft grande", 1, "un", 1],["kit-casa", "insumo", "Tag SAROM com cordão", 1, "un", 1]
 ].map(([produto,tipo,ref,qtd,unidade,slot])=>({produto,tipo,ref,qtd,unidade,slot:slot||1})); }
 
 iniciar();
