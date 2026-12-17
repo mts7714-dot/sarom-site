@@ -971,7 +971,8 @@ try { lista = (JSON.parse(localStorage.getItem("sarom-lista")) || []).filter(i=>
 const salvar = () => { try { localStorage.setItem("sarom-lista", JSON.stringify(lista)); } catch(e) {} };
 
 function desenharFiltros(){
-  const cats = ["Todos", ...new Set(PRODUTOS.map(p=>p.cat)), ABA_KIT];
+  // os produtos de Natal ficam no destaque "Presentes de Natal" (acima): não repetem aqui nem ganham aba própria
+  const cats = ["Todos", ...new Set(PRODUTOS.filter(p=>!p.natal).map(p=>p.cat)), ABA_KIT];
   $("#filtros").innerHTML = cats.map(c=>`<button aria-pressed="${c===filtro}" data-c="${c}"${c===ABA_KIT?' class="kit-aba"':''}>${c===ABA_KIT?"✦ ":""}${c}</button>`).join("");
   $("#filtros").querySelectorAll("button").forEach(b=>b.onclick=()=>escolherFiltro(b.dataset.c));
 }
@@ -1070,7 +1071,7 @@ const aromaPedido = (p, a, b) => p.aromas2 ? `vela ${a} · sabonetes ${b}` : a;
 const precoTxt = p => p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor";
 const zapConsulta = (p, a) => zapLink(`Olá! Tenho interesse na ${p.nome}${p.tam?` (${p.tam})`:""}${a?`, essência ${a},`:""} da SAROM. Qual o valor?`);
 function desenharProdutos(){
-  desenharCards($("#grade"), PRODUTOS.filter(p=>filtro==="Todos"||p.cat===filtro));
+  desenharCards($("#grade"), PRODUTOS.filter(p=>!p.natal && (filtro==="Todos"||p.cat===filtro)));
 }
 function desenharNatal(){
   desenharCards($("#grade-natal"), PRODUTOS.filter(p=>p.natal));
