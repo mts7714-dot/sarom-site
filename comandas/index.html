@@ -773,7 +773,7 @@ function receitaPara(prod, aromas, qtd){
 }
 const qtdReceita = (v, un) => un==="gota" || un==="un" ? qtdTxt(Math.ceil(v - 1e-9)) : (+v).toLocaleString("pt-BR",{maximumFractionDigits: v<10 ? 1 : 0});
 function htmlReceita(prod, aromas, qtd){
-  const r = receitaPara(prod, aromas, qtd), lin = l => `<tr><td>${esc(l.nome)}</td><td class="n">${qtdReceita(l.qtd, l.un)} ${esc(l.un)}</td></tr>`;
+  const r = receitaPara(prod, aromas, qtd), lin = l => `<tr><td>${esc(l.nome)}</td><td class="n">${qtdReceita(l.qtd, l.un)} ${esc(l.un==="gota" && Math.ceil(l.qtd-1e-9)>1 ? "gotas" : l.un)}</td></tr>`;
   const prep = PREPARO[prod] || "";
   return `<div class="receita">
     ${r.falta.length?`<div class="mini alerta" style="margin-bottom:6px">⚠ ${r.falta.map(esc).join("; ")}. Complete em <a href="#receitas">Fichas técnicas</a>.</div>`:""}
