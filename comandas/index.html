@@ -81,6 +81,21 @@ textarea{min-height:90px;resize:vertical}
 .receita td.n{text-align:right;font-weight:700;white-space:nowrap}
 .receita .grupo td{border:0;padding-top:8px;font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
 .preparo{white-space:pre-wrap;font-size:14.5px;margin:8px 0 0}
+.receita .botoes .btn{padding:8px 12px;font-size:14px}
+.sobra{margin-top:8px}.sobra summary{cursor:pointer}.sobra label{display:block;font-size:12.5px;color:var(--suave)}
+#cozinha{position:fixed;inset:0;z-index:200;background:#fffdf7;overflow:auto;font-size:21px;color:var(--texto)}
+#cozinha .cz-topo{position:sticky;top:0;z-index:2;background:var(--bordo);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.cz-t{font-size:24px;font-weight:700;line-height:1.2}.cz-s{font-size:17px;opacity:.85}
+#cz-fechar{background:#fff;color:var(--bordo);border:0;border-radius:99px;padding:10px 16px;font-size:17px;font-weight:700;white-space:nowrap}
+.cz-corpo{padding:8px 16px 60px;max-width:680px;margin:0 auto}
+.cz-corpo h4{font-size:21px;margin:22px 0 4px;color:var(--bordo)}
+.cz-dica{font-size:15px;color:var(--suave);margin:0 0 4px}
+.cz-i{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid var(--linha);border-radius:14px;padding:14px;margin:8px 0;font-size:21px;color:var(--texto);line-height:1.35;font-family:inherit}
+.cz-i b{white-space:nowrap;font-size:23px}
+.cz-i.ok{background:#e6f2e8;border-color:#7fb48a;opacity:.55}.cz-i.ok>span{text-decoration:line-through}
+.cz-n{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:50%;background:var(--bordo);color:#fff;font-size:17px;margin-right:8px;text-decoration:none}
+#cozinha .sobra{font-size:17px;background:var(--creme2);border-radius:14px;padding:12px;margin-top:22px}
+#cozinha .sobra input{font-size:20px}
 .item .ess{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .item .ess select{flex:1;min-width:140px;padding:7px 9px;font-size:14px}
 .item .ctl{grid-column:1/-1;display:flex;align-items:center;gap:10px}
@@ -188,7 +203,7 @@ const num = t => { if(t==null) return null; const s = String(t).replace(/[^\d,.-
 const qtdTxt = v => (+v||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
 const norm = t => String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[·–—\-]/g," ").replace(/[^a-z0-9+ ]/g," ").replace(/\s+/g," ").trim();
 const soDigitos = t => String(t||"").replace(/\D/g,"");
-let tt; function aviso(txt){ const el=$("#toast"); el.textContent=txt; el.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("on"),2200); }
+let tt; function aviso(txt, ms){ const el=$("#toast"); el.textContent=txt; el.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("on"),ms||2200); }
 function copiar(txt, msg){ (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>aviso(msg||"Copiado"), ()=>{ const t=document.createElement("textarea"); t.value=txt; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); aviso(msg||"Copiado"); }); }
 const quando = iso => { const d = new Date(iso), h = new Date(); const min = Math.round((h-d)/60000);
   if(min < 60) return min<=1 ? "agora" : `há ${min} min`;
@@ -284,6 +299,9 @@ const db = DEMO ? demoDb() : {
   salvarMolde: m => m.id ? rest(`moldes?id=eq.${m.id}`, {method:"PATCH", body:semId(m)}).then(x=>x[0]) : rest("moldes", {method:"POST", body:semId(m)}).then(x=>x[0]),
   apagarMolde: id => rest(`moldes?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
   pecas: () => rest("pecas?select=*"),
+  perdas: () => rest("perdas?select=*&order=criado_em.desc&limit=500"),
+  salvarPerda: x => rest("perdas", {method:"POST", body:x}).then(r=>r[0]),
+  apagarPerda: id => rest(`perdas?id=eq.${id}`, {method:"DELETE", prefer:"return=minimal"}),
   salvarPeca: (componente, essencia, qtd) => rest("pecas?on_conflict=componente,essencia", {method:"POST", body:{componente, essencia, qtd}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarPreparo: (produto, texto) => rest("preparo?on_conflict=produto", {method:"POST", body:{produto, texto}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarAjuste: (chave, valor) => rest("ajustes?on_conflict=chave", {method:"POST", body:{chave, valor}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
@@ -299,12 +317,12 @@ const db = DEMO ? demoDb() : {
 function semId(o){ const c = {...o}; delete c.id; delete c.criado_em; delete c.atualizado_em; return c; }
 
 /* ---------- estado ---------- */
-let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [], PREPARO = {}, MOLDES = [], PECAS = {};
+let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [], PREPARO = {}, MOLDES = [], PECAS = {}, PERDAS = [];
 async function recarregar(){ let aj;
-  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj, prep, MOLDES, pc] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[]), db.preparo().catch(()=>[]), db.moldes().catch(()=>[]), db.pecas().catch(()=>[])]);
+  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj, prep, MOLDES, pc, PERDAS] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[]), db.preparo().catch(()=>[]), db.moldes().catch(()=>[]), db.pecas().catch(()=>[]), db.perdas().catch(()=>[])]);
   (aj||[]).forEach(a=>{ if(a.valor!=null) AJ[a.chave] = +a.valor; });
   PREPARO = {}; (prep||[]).forEach(x=>{ PREPARO[x.produto] = x.texto||""; });
-  PECAS = {}; (pc||[]).forEach(x=>{ PECAS[x.componente+"|"+(x.essencia||"")] = +x.qtd||0; }); MOLDES = MOLDES||[]; }
+  PECAS = {}; (pc||[]).forEach(x=>{ PECAS[x.componente+"|"+(x.essencia||"")] = +x.qtd||0; }); MOLDES = MOLDES||[]; PERDAS = PERDAS||[]; }
 const pendMural = () => POSTS.filter(p=>!p.aprovado).length + COMENT.filter(c=>!c.aprovado).length;
 
 /* =========================================================
@@ -542,7 +560,9 @@ function telaPedido(id){
     <div class="card"><h3>Situação</h3><div class="status">${STATUS.map(x=>`<button data-st="${x.id}" class="${x.id===p.status?"on":""}" style="--cor:${x.cor}">${x.nome}</button>`).join("")}</div></div>
     <div class="card"><h3>Itens</h3>
       ${p.itens.map((i,n)=>{ const fz = Math.min(+i.feito||0, +i.qtd||0), tudo = fz>=(+i.qtd||0); return `<div class="item ${aProduzir(p)&&tudo?"feito":""}"><div><div class="nm">${i.qtd}x ${esc(i.nome)}</div><div class="sub">${esc([i.aroma,i.aroma2].filter(Boolean).join(" · "))}${i.obs?`<br>Obs.: ${esc(i.obs)}`:""}</div>
-        ${aProduzir(p) ? `<button class="bfeito ${tudo?"on":""}" data-fe="${n}">${tudo?"✓ Feito":fz?`Feito ${fz} de ${i.qtd} · marcar tudo`:"☐ Marcar como feito"}</button>` : ""}</div><div class="preco">${reais(i.preco*i.qtd)}</div></div>`; }).join("")}
+        ${+i.doEstoque ? `<div class="mini" style="color:#1f5e2b">📦 ${i.doEstoque} ${+i.doEstoque===1?"veio":"vieram"} do estoque de prontos</div>` : ""}
+        ${aProduzir(p) ? `<button class="bfeito ${tudo?"on":""}" data-fe="${n}">${tudo?"✓ Feito":fz?`Feito ${fz} de ${i.qtd} · marcar tudo`:"☐ Marcar como feito"}</button>` : ""}
+        ${aProduzir(p) && faltaFazer(i)>0 && prontosDe(i)>0 ? `<button class="bfeito" data-ue="${n}" style="border-color:#7fb48a">📦 Usar do estoque (${prontosDe(i)} ${prontosDe(i)===1?"pronto":"prontos"})</button>` : ""}</div><div class="preco">${reais(i.preco*i.qtd)}</div></div>`; }).join("")}
       ${aProduzir(p) && p.itens.length && p.itens.every(i=>(+i.feito||0)>=(+i.qtd||0)) ? `<div class="aviso" style="background:#e6f2e8;border-color:#a9d1b1">Tudo feito! <button class="btn verde" data-st="pronto" style="padding:6px 12px;margin-left:6px">Marcar como Pronto</button></div>` : ""}
       <div class="totais" style="margin-top:8px">
         <div><span>Produtos</span><span>${reais(k.soma)}</span></div>
@@ -573,9 +593,10 @@ function telaPedido(id){
     <div class="botoes"><a class="btn borda" href="#editar/${p.id}">✏️ Editar pedido</a><button class="btn borda" id="apagar" style="color:#a3261c">Apagar</button></div>`);
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>mudarStatus(p, b.dataset.st));
   document.querySelectorAll("[data-fe]").forEach(b=>b.onclick=async()=>{ const i = p.itens[+b.dataset.fe]; const tudo = (+i.feito||0) >= (+i.qtd||0);
-    const itens = p.itens.map((x,n)=>n===+b.dataset.fe ? {...x, feito: tudo ? 0 : +x.qtd} : x);
-    try { await usarPecas(i, tudo ? -(+i.feito||0) : faltaFazer(i)); } catch(e){}
+    const est = +i.doEstoque||0, itens = p.itens.map((x,n)=>n===+b.dataset.fe ? {...x, feito: tudo ? est : +x.qtd} : x);
+    try { await usarPecas(i, tudo ? -Math.max(0,(+i.feito||0)-est) : faltaFazer(i)); } catch(e){}
     try { const novo = await db.salvarPedido({...p, itens}); Object.assign(p, novo); aviso(tudo ? "Desmarcado" : "✓ Feito"); const y = scrollY; telaPedido(p.id); scrollTo(0,y); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-ue]").forEach(b=>b.onclick=async()=>{ try { const m = await separarPedido(p, +b.dataset.ue); aviso(m.length ? "📦 Separado do estoque: " + m.join(", ") : "Nada no estoque"); const y = scrollY; telaPedido(p.id); scrollTo(0,y); } catch(e){ aviso(e.message); } });
   $("#copiar-msg").onclick = () => copiar(mensagemPix(p), "Mensagem copiada");
   $("#copiar-pix").onclick = () => copiar(pix, "Código Pix copiado");
   $("#ver-qr").onclick = () => { const q = qrcode(0,"M"); q.addData(pix); q.make(); $("#qr").innerHTML = q.createImgTag(6,0); $("#qr").hidden = false; };
@@ -583,7 +604,7 @@ function telaPedido(id){
   else { $("#cobrar").addEventListener("click", () => { passoPix[p.id] = true; if(p.status==="novo") mudarStatus(p, "aguardando", true); setTimeout(()=>telaPedido(p.id), 300); });
     $("#so-cod").addEventListener("click", () => { if(p.status==="novo") mudarStatus(p, "aguardando", true); }); }
   $("#apagar").onclick = async () => { if(!confirm(`Apagar o pedido nº ${p.id} de ${p.cliente||"sem nome"}? Não dá para desfazer.`)) return;
-    try { await db.apagarPedido(p.id); PEDIDOS = PEDIDOS.filter(x=>x.id!==p.id); aviso("Pedido apagado"); location.hash = "#pedidos"; } catch(e){ aviso(e.message); } };
+    try { if(aProduzir(p)) await devolverEstoque({itens:p.itens.map(i=>({...i}))}); await db.apagarPedido(p.id); PEDIDOS = PEDIDOS.filter(x=>x.id!==p.id); aviso("Pedido apagado"); location.hash = "#pedidos"; } catch(e){ aviso(e.message); } };
 }
 async function mudarStatus(p, st, quieto){
   const mud = {status:st};
@@ -594,6 +615,9 @@ async function mudarStatus(p, st, quieto){
     // estoque: baixa os insumos quando o pedido vira pago; devolve se voltar atrás ou for cancelado
     if(PAGOS.includes(st) && !p.estoque_baixado){ const n = await moverEstoque(p, -1); mud.estoque_baixado = true; if(n) est = " · estoque baixado"; }
     else if(!PAGOS.includes(st) && p.estoque_baixado){ const n = await moverEstoque(p, +1); mud.estoque_baixado = false; if(n) est = " · insumos voltaram ao estoque"; }
+    // produtos prontos separados do estoque: voltam se o pedido for cancelado; ao reabrir, separa de novo
+    if(st==="cancelado" && p.status!=="cancelado" && p.itens.some(i=>+i.doEstoque>0)){ const c = {itens:p.itens.map(i=>({...i}))}; await devolverEstoque(c); mud.itens = c.itens; est += " · prontos voltaram ao estoque"; }
+    else if(p.status==="cancelado" && A_PRODUZIR.includes(st)){ const c = {...p, status:st, itens:p.itens.map(i=>({...i}))}; const m = await reservarEstoque(c); if(m.length){ mud.itens = c.itens; est += " · 📦 separado do estoque: " + m.join(", "); } }
     const novo = await db.salvarPedido({...p, ...mud}); Object.assign(p, novo);
     const ac = acabando();
     if(!quieto){ aviso("Agora: " + ST(st).nome + est + (est && ac.length ? ` · ⚠ acabando: ${ac.slice(0,2).map(i=>i.nome).join(", ")}${ac.length>2?"…":""}` : "")); telaPedido(p.id); } }
@@ -743,9 +767,16 @@ function ligarEditar(id){
       // pedido já pago e editado: devolve o consumo antigo e baixa o novo
       const antigo = p.id && PEDIDOS.find(x=>x.id===p.id);
       if(antigo && antigo.estoque_baixado){ await moverEstoque(antigo, +1); await moverEstoque(dados, -1); }
+      // produtos prontos: devolve o que o pedido antigo tinha separado e separa de novo com os itens novos
+      let sep = [];
+      if(!antigo || aProduzir(antigo)){
+        if(antigo) await devolverEstoque({itens:antigo.itens.map(i=>({...i}))});
+        dados.itens = dados.itens.map(i=>{ const t = +i.doEstoque||0; const x = {...i, feito: Math.min(+i.qtd||0, Math.max(0, (+i.feito||0) - t))}; delete x.doEstoque; return x; });
+        if(A_PRODUZIR.includes(dados.status)) sep = await reservarEstoque(dados);
+      }
       const novo = await db.salvarPedido(dados);
       if(p.id){ Object.assign(PEDIDOS.find(x=>x.id===p.id), novo); } else PEDIDOS.unshift(novo);
-      rasc = null; aviso(p.id ? "Pedido atualizado" : `Pedido nº ${novo.id} salvo`); location.hash = "#pedido/" + novo.id;
+      rasc = null; aviso((p.id ? "Pedido atualizado" : `Pedido nº ${novo.id} salvo`) + (sep.length ? `. 📦 Já tinha pronto no estoque: ${sep.join(", ")}. Separado e marcado como feito.` : ""), sep.length ? 6000 : 0); location.hash = "#pedido/" + novo.id;
     } catch(e){ aviso(e.message); $("#salvar").disabled = false; } };
 }
 
@@ -780,16 +811,78 @@ function receitaPara(prod, aromas, qtd){
 }
 const qtdReceita = (v, un) => un==="gota" || un==="un" ? qtdTxt(Math.ceil(v - 1e-9)) : (+v).toLocaleString("pt-BR",{maximumFractionDigits: v<10 ? 1 : 0});
 function htmlReceita(prod, aromas, qtd){
-  const r = receitaPara(prod, aromas, qtd), lin = l => `<tr><td>${esc(l.nome)}</td><td class="n">${qtdReceita(l.qtd, l.un)} ${esc(l.un==="gota" && Math.ceil(l.qtd-1e-9)>1 ? "gotas" : l.un)}</td></tr>`;
+  const r = receitaPara(prod, aromas, qtd), lin = l => `<tr><td>${esc(l.nome)}</td><td class="n">${qtdReceita(l.qtd, l.un)} ${esc(unTxt(l))}</td></tr>`;
   const prep = PREPARO[prod] || "";
   return `<div class="receita">
     ${r.falta.length?`<div class="mini alerta" style="margin-bottom:6px">⚠ ${r.falta.map(esc).join("; ")}. Complete em <a href="#receitas">Fichas técnicas</a>.</div>`:""}
     ${r.comps.length?`<div class="mini" style="margin-bottom:4px">Leva: ${r.comps.map(c=>`${qtdTxt(c.qtd)} ${esc(c.nome)}${c.aroma?" ("+esc(c.aroma)+")":""}`).join(", ")}</div>`:""}
-    <table>${r.mp.length?`<tr class="grupo"><td colspan="2">Separar e pesar</td></tr>${r.mp.map(lin).join("")}${(()=>{ const t = r.mp.filter(l=>["g","ml"].includes(l.un)).reduce((s,l)=>s+l.qtd,0); return t ? `<tr><td><i>Peso total da massa</i></td><td class="n">≈ ${qtdReceita(t,"g")} g</td></tr>` : ""; })()}`:""}
+    <table>${r.mp.length?`<tr class="grupo"><td colspan="2">Separar e pesar</td></tr>${r.mp.map(lin).join("")}${(()=>{ const t = massaDe(r); return t ? `<tr><td><i>Peso total da massa</i></td><td class="n">≈ ${qtdReceita(t,"g")} g</td></tr>` : ""; })()}`:""}
       ${r.emb.length?`<tr class="grupo"><td colspan="2">Embalagem e acabamento</td></tr>${r.emb.map(lin).join("")}`:""}</table>
     ${prep?`<div class="mini" style="margin-top:8px"><b>Modo de preparo</b></div><p class="preparo">${esc(prep)}</p>`:`<p class="mini" style="margin:8px 0 0">Sem modo de preparo anotado. <a href="#receitas" data-abrir="${esc(prod)}">Escrever o passo a passo</a></p>`}
-    <p class="mini" style="margin:6px 0 0">Quantidades já com a sobra do processo (5% em velas e Linha Casa).</p></div>`;
+    ${notaSobra(prod, r)}
+    <div class="botoes"><button class="btn claro" data-coz="${esc(JSON.stringify({prod, aromas, qtd}))}">👩‍🍳 Modo cozinha</button></div></div>`;
 }
+const unTxt = l => l.un==="gota" && Math.ceil(l.qtd-1e-9)>1 ? "gotas" : l.un;
+const massaDe = r => r.mp.filter(l=>["g","ml"].includes(l.un)).reduce((s,l)=>s+l.qtd,0);
+const temMassa = prod => RECEITAS.some(x=>x.produto===prod && x.tipo!=="produto" && ["g","ml"].includes(x.unidade));
+function notaSobra(prod, r){
+  if(!temMassa(prod)) return `<p class="mini" style="margin:6px 0 0">Quantidades já com a sobra do processo de cada ficha.</p>`;
+  const a = perdaAprendida(prod), pc = Math.round((perdaFator(prod)-1)*1000)/10, ult = PERDAS.find(x=>x.produto===prod);
+  return `<p class="mini" style="margin:6px 0 0">Quantidades já com <b>${pc.toLocaleString("pt-BR")}% de sobra</b> ${a ? `(${a.n===1?"pela anotação":`média das últimas ${a.n} anotações`} de vocês)` : "(valor padrão: anote abaixo para o sistema aprender o real)"}.</p>
+    <details class="sobra"><summary class="mini">⚖️ <b>Anotar quanto sobrou</b> (a receita se ajusta sozinha)</summary>
+      <div class="linha2" style="margin-top:6px"><label>Massa que vocês pesaram (g)<input type="text" inputmode="decimal" data-sb-p value="${qtdReceita(massaDe(r),"g")}"></label>
+        <label>Sobrou na panela / béquer (g)<input type="text" inputmode="decimal" data-sb-s placeholder="0"></label></div>
+      <div class="botoes"><button class="btn cheio" data-sobra="${esc(prod)}">Anotar</button>${ult?`<button class="btn claro" data-sobra-del="${ult.id}">Apagar a última (${qtdTxt(+ult.sobra)} g de ${qtdTxt(+ult.pesado)} g)</button>`:""}</div>
+      <p class="mini" style="margin:4px 0 0">O sistema usa a média das últimas 5 anotações deste produto para calcular as próximas receitas e o custo.</p></details>`;
+}
+/* ---------- modo cozinha: letra grande, passo a passo, tela sem apagar ---------- */
+let wake = null;
+async function telaLigada(on){ try { if(on && "wakeLock" in navigator){ wake = await navigator.wakeLock.request("screen"); } else if(!on && wake){ await wake.release(); wake = null; } } catch(e){} }
+function passosDe(txt){
+  const l = String(txt||"").split(/\n+/).map(x=>x.replace(/^\s*(\d+\s*[.)\-:]|[-•*])\s*/,"").trim()).filter(Boolean);
+  return l.length>1 ? l : (l[0]||"").split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])/).map(x=>x.trim()).filter(Boolean);
+}
+function abrirCozinha({prod, aromas, qtd}){
+  const r = receitaPara(prod, aromas, qtd), passos = passosDe(PREPARO[prod]);
+  const ess = [...new Set((aromas||[]).filter(Boolean))].join(" · ");
+  const lin = l => `<button class="cz-i"><span>${esc(l.nome)}</span><b>${qtdReceita(l.qtd, l.un)} ${esc(unTxt(l))}</b></button>`;
+  let k = 0;
+  const el = document.createElement("div"); el.id = "cozinha"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Modo cozinha");
+  el.innerHTML = `<div class="cz-topo"><div><div class="cz-t">${qtd}x ${esc(nomeDe(prod))}</div>${ess?`<div class="cz-s">${esc(ess)}</div>`:""}</div><button id="cz-fechar">Fechar ✕</button></div>
+    <div class="cz-corpo">
+      ${r.comps.length?`<p class="cz-dica" style="margin-top:12px">Leva: ${r.comps.map(c=>`${qtdTxt(c.qtd)} ${esc(c.nome)}${c.aroma?" ("+esc(c.aroma)+")":""}`).join(", ")}</p>`:""}
+      ${r.mp.length?`<h4>${++k}. Separar e pesar</h4><p class="cz-dica">Toque em cada item quando já estiver pesado.</p>${r.mp.map(lin).join("")}${massaDe(r)?`<p class="cz-dica">Peso total da massa ≈ ${qtdReceita(massaDe(r),"g")} g</p>`:""}`:""}
+      ${passos.length?`<h4>${++k}. Passo a passo</h4><p class="cz-dica">Toque no passo quando terminar.</p>${passos.map((x,n)=>`<button class="cz-i"><span><span class="cz-n">${n+1}</span>${esc(x)}</span></button>`).join("")}`
+        :`<h4>${++k}. Passo a passo</h4><p class="cz-dica">Ainda não tem modo de preparo anotado para este produto. Escreva em Fichas técnicas que ele aparece aqui.</p>`}
+      ${r.emb.length?`<h4>${++k}. Embalar</h4>${r.emb.map(lin).join("")}`:""}
+      ${temMassa(prod)?`<div class="sobra" style="margin-top:22px"><b>⚖️ No fim: quanto sobrou?</b>
+        <div class="linha2" style="margin-top:6px"><label>Massa pesada (g)<input type="text" inputmode="decimal" data-sb-p value="${qtdReceita(massaDe(r),"g")}"></label><label>Sobrou (g)<input type="text" inputmode="decimal" data-sb-s placeholder="0"></label></div>
+        <div class="botoes"><button class="btn cheio" data-sobra="${esc(prod)}">Anotar</button></div></div>`:""}
+      <p class="cz-dica" style="margin-top:18px">${"wakeLock" in navigator ? "A tela fica acesa enquanto este modo estiver aberto." : "Este navegador não deixa manter a tela acesa: toque nela de vez em quando."}</p>
+    </div>`;
+  document.body.appendChild(el); document.body.style.overflow = "hidden";
+  el.querySelectorAll(".cz-i").forEach(b=>b.onclick=()=>b.classList.toggle("ok"));
+  $("#cz-fechar").onclick = () => { el.remove(); document.body.style.overflow = ""; telaLigada(false); };
+  telaLigada(true);
+}
+document.addEventListener("visibilitychange", () => { if(document.visibilityState==="visible" && $("#cozinha")) telaLigada(true); });
+document.addEventListener("click", async ev => {
+  const cz = ev.target.closest("[data-coz]"); if(cz){ ev.preventDefault(); abrirCozinha(JSON.parse(cz.dataset.coz)); return; }
+  const sb = ev.target.closest("[data-sobra]");
+  if(sb){ ev.preventDefault(); const box = sb.closest(".sobra"), prod = sb.dataset.sobra;
+    const pes = num(box.querySelector("[data-sb-p]").value), sob = num(box.querySelector("[data-sb-s]").value);
+    if(!(pes>0)){ aviso("Coloque quanto pesou a massa"); return; }
+    if(!(sob>=0) || sob>=pes){ aviso("A sobra tem que ser menor que a massa"); return; }
+    const antes = perdaFator(prod);
+    try { PERDAS.unshift(await db.salvarPerda({produto:prod, pesado:pes, sobra:sob}));
+      const pc = f => (Math.round((f-1)*1000)/10).toLocaleString("pt-BR") + "%";
+      aviso(`Anotado. Sobra de ${nomeDe(prod)}: ${pc(antes)} → ${pc(perdaFator(prod))}. As próximas receitas já usam o novo valor.`, 6000);
+      if(!$("#cozinha")){ const y = scrollY; rota(); scrollTo(0,y); } else { sb.disabled = true; sb.textContent = "✓ Anotado"; } } catch(e){ aviso(e.message); }
+    return; }
+  const sd = ev.target.closest("[data-sobra-del]");
+  if(sd){ ev.preventDefault(); if(!confirm("Apagar a última anotação de sobra deste produto?")) return;
+    try { await db.apagarPerda(+sd.dataset.sobraDel); PERDAS = PERDAS.filter(x=>x.id!=sd.dataset.sobraDel); aviso("Anotação apagada"); const y = scrollY; rota(); scrollTo(0,y); } catch(e){ aviso(e.message); } }
+});
 /* ---------- fornadas: peças que saem de um molde (ex.: forma de árvore com 9 cavidades) ---------- */
 const temMolde = id => MOLDES.some(m=>m.componente===id);
 const pecasProntas = (c, e) => +PECAS[c+"|"+(e||"")] || 0;
@@ -816,16 +909,78 @@ async function usarPecas(item, unidades){
   const usa = pecasDe(item.id, [item.aroma||"", item.aroma2||""], Math.abs(unidades));
   for(const [k,q] of Object.entries(usa)){ const [c,e] = k.split("|"); await mudarPecas(c, e, unidades>0 ? -q : q); }
 }
+/* ---------- estoque de produtos prontos (ex.: 4 difusores Lavanda já feitos e guardados) ---------- */
+const essKey = i => [i.aroma, i.aroma2].filter(Boolean).join(" · ");
+const prontosDe = i => i.id ? pecasProntas(i.id, essKey(i)) : 0;
+// separa do estoque o que já está pronto para os itens que ainda faltam fazer (mexe nos itens de p); devolve as mensagens
+async function reservarEstoque(p, so){
+  const msgs = [];
+  for(const [n, i] of (p.itens||[]).entries()){
+    if(so!=null && n!==so) continue;
+    const t = Math.min(prontosDe(i), faltaFazer(i)); if(t<=0) continue;
+    await mudarPecas(i.id, essKey(i), -t);
+    i.feito = (+i.feito||0) + t; i.doEstoque = (+i.doEstoque||0) + t;
+    msgs.push(`${t} ${i.nome}${essKey(i)?" "+essKey(i):""}`);
+  }
+  return msgs;
+}
+async function devolverEstoque(p){
+  for(const i of p.itens||[]){ const t = +i.doEstoque||0; if(t<=0 || !i.id) continue;
+    await mudarPecas(i.id, essKey(i), t); i.feito = Math.max(0, (+i.feito||0) - t); i.doEstoque = 0; }
+}
+async function separarPedido(p, so){
+  const c = {...p, itens:p.itens.map(i=>({...i}))};
+  const msgs = await reservarEstoque(c, so);
+  if(msgs.length){ const novo = await db.salvarPedido({...p, itens:c.itens}); Object.assign(p, novo); }
+  return msgs;
+}
+let pront = {prod:"", a1:"", a2:"", qtd:1};
+function selsPront(){
+  const it = itemCat(pront.prod) || {aromas:[]};
+  const sel = (lista, v, k, rot) => lista && lista.length ? `<select data-pt="${k}" aria-label="${esc(rot||"Essência")}"><option value="">${esc(rot||"Essência")}…</option>${lista.map(a=>`<option ${a===v?"selected":""}>${esc(a)}</option>`).join("")}</select>` : "";
+  return sel(it.aromas, pront.a1, "a1", it.rot1) + sel(it.aromas2, pront.a2, "a2", it.rot2);
+}
+function cardProntos(){
+  const lista = Object.entries(PECAS).filter(([k,q])=>q>0 && itemCat(k.split("|")[0])).map(([k,q])=>{ const [c,e] = k.split("|"); return {c, e, q}; })
+    .sort((a,b)=>nomeDe(a.c).localeCompare(nomeDe(b.c),"pt-BR")||a.e.localeCompare(b.e,"pt-BR"));
+  if(!pront.prod) pront.prod = (CAT.itens[0]||{}).id || "";
+  const tot = lista.reduce((t,x)=>t+x.q,0);
+  return `<div class="card"><h3>📦 Prontos para vender${tot?` · ${tot}`:""}</h3><p class="mini" style="margin:0 0 4px">Produtos já feitos e guardados. Quando entra um pedido com um deles, o sistema avisa, separa daqui sozinho e marca o item como feito.</p>
+    ${lista.length ? lista.map((x,n)=>`<div class="prod" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>${esc(nomeDe(x.c))}</b>${x.e?`<br><span class="sub">${esc(x.e)}</span>`:""}</span>
+      <span style="white-space:nowrap"><button class="bfeito" style="margin:0;padding:3px 12px" data-pr="${n}|-1" aria-label="Um a menos">−</button><b style="font-size:18px;display:inline-block;min-width:34px;text-align:center">${x.q}</b><button class="bfeito" style="margin:0;padding:3px 12px" data-pr="${n}|1" aria-label="Um a mais">+</button></span></div>`).join("")
+      : `<p class="sub">Nada guardado ainda.</p>`}
+    <details style="margin-top:8px" id="pt-box"><summary class="mini" style="cursor:pointer"><b>+ Guardar produto pronto</b></summary>
+      <select id="pt-prod" style="margin-top:6px">${CAT.itens.map(x=>`<option value="${esc(x.id)}" ${x.id===pront.prod?"selected":""}>${esc(x.nome)}</option>`).join("")}</select>
+      <div class="linha2" style="margin-top:6px" id="pt-ess">${selsPront()}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><input id="pt-q" type="text" inputmode="numeric" value="${pront.qtd}" style="width:70px;text-align:right"> <span class="sub">unidades</span>
+        <button class="btn cheio" id="pt-ok" style="margin-left:auto">Guardar</button></div></details>
+    <p class="mini" style="margin:8px 0 0">Use o − quando vender fora do sistema ou der algum problema com a peça.</p></div>`;
+}
+function ligarProntos(redesenha){
+  const lista = Object.entries(PECAS).filter(([k,q])=>q>0 && itemCat(k.split("|")[0])).map(([k])=>k.split("|"))
+    .sort((a,b)=>nomeDe(a[0]).localeCompare(nomeDe(b[0]),"pt-BR")||a[1].localeCompare(b[1],"pt-BR"));
+  document.querySelectorAll("[data-pr]").forEach(b=>b.onclick=async()=>{ const [n, d] = b.dataset.pr.split("|"); const [c, e] = lista[+n];
+    try { await mudarPecas(c, e, +d); redesenha(); } catch(err){ aviso(err.message); } });
+  const ligaEss = () => document.querySelectorAll("[data-pt]").forEach(s=>s.onchange=()=>{ pront[s.dataset.pt] = s.value; });
+  ligaEss();
+  $("#pt-prod").onchange = () => { pront = {...pront, prod:$("#pt-prod").value, a1:"", a2:""}; $("#pt-ess").innerHTML = selsPront(); ligaEss(); };
+  $("#pt-ok").onclick = async () => { const it = itemCat(pront.prod), q = Math.round(num($("#pt-q").value));
+    if(!(q>0)){ aviso("Coloque quantas unidades"); return; }
+    if((it.aromas||[]).length && !pront.a1 || (it.aromas2||[]).length && !pront.a2){ aviso("Escolha a essência"); return; }
+    const e = [pront.a1, pront.a2].filter(Boolean).join(" · ");
+    try { await mudarPecas(pront.prod, e, q); aviso(`📦 Guardado: ${q} ${it.nome}${e?" "+e:""}`); pront.qtd = 1; redesenha(); } catch(err){ aviso(err.message); } };
+}
 function cardFornadas(){
   const nec = necessidadeFornadas();
   if(!MOLDES.length && !nec.length) return "";
+  const cavDe = m => (+m.cavidades||1) * (+m.quantidade||1);
   const linhas = nec.map((x,n)=>{ const ms = MOLDES.filter(m=>m.componente===x.c);
     return `<div class="prod"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(nomeDe(x.c))}${x.e?` · ${esc(x.e)}`:""}</b>
         <span class="mini" style="white-space:nowrap">${x.falta ? `faltam <b style="color:var(--bordo);font-size:15px">${x.falta}</b>` : `<b style="color:#1f5e2b">✓ completo</b>`}</span></div>
       <div class="mini">Pedidos precisam de ${x.precisa} · prontas ${x.prontas} <button class="bfeito" style="margin:0 0 0 4px;padding:1px 9px" data-pm="${n}|-1" aria-label="Uma peça a menos">−</button><button class="bfeito" style="margin:0 0 0 4px;padding:1px 9px" data-pm="${n}|1" aria-label="Uma peça a mais">+</button></div>
-      ${x.falta ? ms.map(m=>{ const f = Math.ceil(x.falta/m.cavidades); return `<details style="margin-top:6px"><summary class="mini" style="cursor:pointer">🧁 <b>${esc(m.nome)}</b> (${m.cavidades} cavidades): <b>${f} ${f===1?"fornada":"fornadas"}</b>${f*m.cavidades>x.falta?`, sobram ${f*m.cavidades-x.falta}`:""}. Ver receita de 1 fornada</summary>
-          ${htmlReceita(x.c, [x.e], m.cavidades)}
-          <div class="botoes"><button class="btn verde" data-forn="${n}|${m.cavidades}">✓ Fiz 1 fornada (+${m.cavidades} peças)</button></div></details>`; }).join("") : ""}
+      ${x.falta ? ms.map(m=>{ const cav = cavDe(m), f = Math.ceil(x.falta/cav); return `<details style="margin-top:6px"><summary class="mini" style="cursor:pointer">🧁 <b>${esc(m.nome)}</b> (${+m.quantidade>1?`${m.quantidade} formas × `:""}${m.cavidades} cavidades): <b>${f} ${f===1?"fornada":"fornadas"}</b>${f*cav>x.falta?`, sobram ${f*cav-x.falta}`:""}. Ver receita de 1 fornada</summary>
+          ${htmlReceita(x.c, [x.e], cav)}
+          <div class="botoes"><button class="btn verde" data-forn="${n}|${cav}">✓ Fiz 1 fornada (+${cav} peças)</button></div></details>`; }).join("") : ""}
     </div>`; }).join("");
   return `<div class="card"><h3>Fornadas</h3><p class="mini" style="margin:0 0 4px">Peças que saem dos moldes (como os mini sabonetes dos kits). Para cada uma: quantas faltam, quantas fornadas e a receita da forma cheia. Ao tocar em "Fiz 1 fornada", as peças entram como prontas e a conta do que falta já atualiza.</p>
     ${nec.length ? linhas : `<p class="sub">Nenhum pedido em aberto usa peças de molde agora.</p>`}
@@ -842,6 +997,7 @@ function telaProducao(){
     ${cardFornadas()}
     <div class="card"><h3>Para fazer agora${total?` · ${total} ${total===1?"peça":"peças"}`:""}</h3>
       ${fila.length ? fila.map((x,n)=>`<details class="prod" ${n===0&&fila.length<=3?"open":""}><summary><span class="q">${x.qtd}x</span><span><b>${esc(x.nome)}</b><br><span class="sub">${esc(x.aroma||"sem essência")} · ${[...new Set(x.refs.map(r=>r.p))].map(p=>`nº ${p.id} ${esc((p.cliente||"").split(" ")[0])}`).join(", ")}</span></span><span class="seta">›</span></summary>
+        ${x.id && pecasProntas(x.id, x.aroma) > 0 ? `<div class="aviso ok">📦 Tem <b>${pecasProntas(x.id, x.aroma)}</b> pronto no estoque. <button class="btn verde" data-sep="${n}" style="padding:6px 12px;margin-left:6px">Separar do estoque</button></div>` : ""}
         ${x.id ? htmlReceita(x.id, x.aromas, x.qtd) : `<div class="aviso">Produto não reconhecido no pedido: escolha o produto em Editar.</div>`}
         <div class="botoes"><button class="btn verde" data-fz="${n}|all">✓ Fiz ${x.qtd>1?`os ${x.qtd}`:"esse"}</button>${x.qtd>1?`<button class="btn claro" data-fz="${n}|1">✓ Fiz 1</button>`:""}</div></details>`).join("")
       : `<p class="sub">Nada para produzir agora. 🎉</p>`}</div>
@@ -849,12 +1005,20 @@ function telaProducao(){
       <select id="rp-prod">${fichas.map(id=>`<option value="${esc(id)}" ${id===rapida.prod?"selected":""}>${esc(nomeDe(id))}</option>`).join("")}</select>
       <div class="linha2" style="margin-top:6px">${arR.length?`<select id="rp-ess"><option value="">Essência…</option>${arR.map(a=>`<option ${a===rapida.aroma?"selected":""}>${esc(a)}</option>`).join("")}</select>`:`<span></span>`}
         <div style="display:flex;align-items:center;gap:6px"><input id="rp-q" type="text" inputmode="numeric" value="${rapida.qtd}" style="width:70px;text-align:right"> <span class="sub">peças</span></div></div>
-      <div id="rp-res">${rapida.prod ? htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd) : ""}</div></div>`);
+      <div id="rp-res">${rapida.prod ? htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd) : ""}</div>
+      ${itemCat(rapida.prod) && !itemCat(rapida.prod).aromas2 ? `<div class="botoes"><button class="btn verde" id="rp-guardar">✓ Fiz, guardar nos prontos</button></div>` : ""}</div>
+    ${cardProntos()}`);
   const nec = necessidadeFornadas(), redesenha = () => { const y = scrollY; const abertos = [...document.querySelectorAll("details[open] [data-forn]")].map(b=>b.dataset.forn); telaProducao(); abertos.forEach(k=>{ const b = document.querySelector(`[data-forn="${k}"]`); if(b) b.closest("details").open = true; }); scrollTo(0,y); };
   document.querySelectorAll("[data-forn]").forEach(b=>b.onclick=async()=>{ const [n, cav] = b.dataset.forn.split("|"); const x = nec[+n];
     try { await mudarPecas(x.c, x.e, +cav); aviso(`✓ +${cav} ${nomeDe(x.c)}${x.e?" "+x.e:""}`); redesenha(); } catch(e){ aviso(e.message); } });
   document.querySelectorAll("[data-pm]").forEach(b=>b.onclick=async()=>{ const [n, d] = b.dataset.pm.split("|"); const x = nec[+n];
     try { await mudarPecas(x.c, x.e, +d); redesenha(); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-sep]").forEach(b=>b.onclick=async()=>{ const x = fila[+b.dataset.sep]; const msgs = [];
+    try { for(const p of [...new Set(x.refs.map(r=>r.p))]){ for(const r of x.refs.filter(r=>r.p===p)) msgs.push(...await separarPedido(p, r.n)); }
+      aviso(msgs.length ? "📦 Separado do estoque: " + msgs.join(", ") : "Nada no estoque", 4000); redesenha(); } catch(e){ aviso(e.message); } });
+  const rg = $("#rp-guardar"); if(rg) rg.onclick = async () => { const it = itemCat(rapida.prod); if(it.aromas.length && !rapida.aroma){ aviso("Escolha a essência"); return; }
+    try { await mudarPecas(rapida.prod, rapida.aroma, rapida.qtd); aviso(`📦 Guardado nos prontos: ${rapida.qtd} ${it.nome}${rapida.aroma?" "+rapida.aroma:""}`); redesenha(); } catch(e){ aviso(e.message); } };
+  ligarProntos(redesenha);
   document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>{ const [n, quanto] = b.dataset.fz.split("|"); marcarFeito(fila[+n], quanto==="all" ? Infinity : 1); });
   const upd = () => { rapida.prod = $("#rp-prod").value; rapida.aroma = $("#rp-ess") ? $("#rp-ess").value : ""; rapida.qtd = Math.max(1, Math.round(num($("#rp-q").value)||1)); };
   $("#rp-prod").onchange = () => { upd(); rapida.aroma = ""; const y = scrollY; telaProducao(); scrollTo(0,y); };
@@ -944,7 +1108,15 @@ function custoInsumo(nome){
 }
 // perda no processo (respingo, sobra no béquer), como na planilha: 5% nas velas e nos líquidos da Linha Casa; sabonete sem perda
 const PERDA_PROCESSO = {vela:0.05, casa:0.05, sabonete:0};
-const perdaDe = (prod, r) => { if(!["g","ml"].includes(r.unidade)) return 1; const e = RECEITAS.find(x=>x.produto===prod && x.tipo==="essencia"); return 1 + (e ? (PERDA_PROCESSO[e.ref]||0) : 0); };
+// perda real: quando vocês anotam quanto sobrou na panela, o sistema passa a usar a média das últimas 5 anotações do produto
+function perdaAprendida(prod){
+  const l = PERDAS.filter(x=>x.produto===prod).slice(0,5); if(!l.length) return null;
+  const pes = l.reduce((s,x)=>s+(+x.pesado||0),0), sob = l.reduce((s,x)=>s+(+x.sobra||0),0);
+  if(pes-sob <= 0) return null;
+  return {taxa: Math.min(0.3, Math.max(0, sob/(pes-sob))), n:l.length};
+}
+const perdaFator = prod => { const a = perdaAprendida(prod); if(a) return 1 + a.taxa; const e = RECEITAS.find(x=>x.produto===prod && x.tipo==="essencia"); return 1 + (e ? (PERDA_PROCESSO[e.ref]||0) : 0); };
+const perdaDe = (prod, r) => ["g","ml"].includes(r.unidade) ? perdaFator(prod) : 1;
 const nomeEssencia = (a, fam) => `Essência ${a || "(média)"} · ${fam}`;
 // custo de 1 unidade do produto (material + embalagem), com as essências escolhidas
 function custoProduto(prod, aromas=[], prof=0){
@@ -1065,22 +1237,30 @@ function telaMoldes(abas){
   const fichas = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto)])].filter(id=>RECEITAS.some(r=>r.produto===id));
   moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
     <p class="sub" style="margin:0 0 12px">As formas que vocês usam e quantas peças cabem em cada uma. Com isso a Produção mostra as fornadas e a receita da forma cheia.</p>
-    <div class="card">${MOLDES.length ? MOLDES.map(m=>`<div class="rec" style="grid-template-columns:1fr 70px 28px"><div class="nm">${esc(m.nome)}<small>faz: ${esc(nomeDe(m.componente))}</small></div>
-        <input type="text" inputmode="numeric" data-mc="${m.id}" value="${m.cavidades}" aria-label="Cavidades"><button data-md="${m.id}" aria-label="Apagar">×</button></div>`).join("") : `<p class="sub">Nenhum molde ainda.</p>`}
-      <p class="mini">O número é a quantidade de cavidades (peças por fornada).</p></div>
+    ${MOLDES.some(m=>!m.componente)?`<div class="aviso">Formas sem produto: escolha o que cada uma faz e confira as cavidades. Só as que têm produto entram nas fornadas.</div>`:""}
+    <div class="card"><div class="rec" style="grid-template-columns:1fr 60px 60px 28px;border:0;padding-bottom:0"><span class="mini">Forma</span><span class="mini" style="text-align:center">Cavidades</span><span class="mini" style="text-align:center">Quantas formas</span><span></span></div>
+      ${MOLDES.length ? MOLDES.slice().sort((a,b)=>(!!b.componente-!!a.componente)||a.nome.localeCompare(b.nome,"pt-BR")).map(m=>`<div class="rec" style="grid-template-columns:1fr 60px 60px 28px"><div class="nm">${esc(m.nome)}
+          <select data-mp="${m.id}" style="margin-top:4px;font-size:13.5px;padding:5px 8px${m.componente?"":";border-color:var(--alerta)"}"><option value="">Faz o quê? Escolha…</option>${fichas.map(id=>`<option value="${esc(id)}" ${id===m.componente?"selected":""}>${esc(nomeDe(id))}</option>`).join("")}</select></div>
+        <input type="text" inputmode="numeric" data-mc="${m.id}" value="${m.cavidades}" aria-label="Cavidades"><input type="text" inputmode="numeric" data-mq="${m.id}" value="${m.quantidade||1}" aria-label="Quantas formas iguais"><button data-md="${m.id}" aria-label="Apagar">×</button></div>`).join("") : `<p class="sub">Nenhum molde ainda.</p>`}
+      <p class="mini">Cavidades = peças em uma forma. Se vocês têm 2 formas iguais, coloque 2: a fornada usa as duas juntas.</p></div>
     <div class="card"><h3>Novo molde</h3>
       <input type="text" id="mo-nome" placeholder="Nome (ex.: Forma retangular 90 g)">
       <div class="linha2" style="margin-top:6px"><select id="mo-comp">${fichas.map(id=>`<option value="${esc(id)}">${esc(nomeDe(id))}</option>`).join("")}</select>
         <input type="text" inputmode="numeric" id="mo-cav" placeholder="Cavidades"></div>
+      <input type="text" inputmode="numeric" id="mo-q" placeholder="Quantas formas iguais (1)" style="margin-top:6px">
       <button class="btn cheio" id="mo-ok" style="margin-top:8px">Adicionar molde</button></div>`);
   ligarAbasRec();
   document.querySelectorAll("[data-mc]").forEach(inp=>inp.onchange=async()=>{ const m = MOLDES.find(x=>x.id==inp.dataset.mc), v = Math.round(num(inp.value));
     if(!(v>0)){ aviso("Número de cavidades inválido"); return; } try { Object.assign(m, await db.salvarMolde({...m, cavidades:v})); aviso("Salvo"); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-mq]").forEach(inp=>inp.onchange=async()=>{ const m = MOLDES.find(x=>x.id==inp.dataset.mq), v = Math.round(num(inp.value));
+    if(!(v>0)){ aviso("Quantidade inválida"); return; } try { Object.assign(m, await db.salvarMolde({...m, quantidade:v})); aviso("Salvo"); } catch(e){ aviso(e.message); } });
+  document.querySelectorAll("[data-mp]").forEach(sl=>sl.onchange=async()=>{ const m = MOLDES.find(x=>x.id==sl.dataset.mp);
+    try { Object.assign(m, await db.salvarMolde({...m, componente:sl.value||null})); aviso("Salvo"); telaReceitas(); } catch(e){ aviso(e.message); } });
   document.querySelectorAll("[data-md]").forEach(b=>b.onclick=async()=>{ if(!confirm("Apagar este molde?")) return;
     try { await db.apagarMolde(+b.dataset.md); MOLDES = MOLDES.filter(x=>x.id!=b.dataset.md); telaReceitas(); } catch(e){ aviso(e.message); } });
   $("#mo-ok").onclick = async () => { const nome = $("#mo-nome").value.trim(), cav = Math.round(num($("#mo-cav").value));
     if(!nome || !(cav>0)){ aviso("Coloque o nome e as cavidades"); return; }
-    try { MOLDES.push(await db.salvarMolde({nome, cavidades:cav, componente:$("#mo-comp").value})); aviso("Molde adicionado"); telaReceitas(); } catch(e){ aviso(e.message); } };
+    try { MOLDES.push(await db.salvarMolde({nome, cavidades:cav, quantidade:Math.max(1, Math.round(num($("#mo-q").value))||1), componente:$("#mo-comp").value})); aviso("Molde adicionado"); telaReceitas(); } catch(e){ aviso(e.message); } };
 }
 function telaEstoque(abas){
   const lista = INSUMOS.filter(i=>!/\(média\)/.test(i.nome)).sort((a,b)=>{ const fa = acabando().includes(a), fb = acabando().includes(b); return (fb-fa) || a.nome.localeCompare(b.nome,"pt-BR"); });
@@ -1371,11 +1551,14 @@ function demoDb(){
     salvarInsumos: l => { const out = l.map(i=>{ const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); return n; }); salvarD(); return fila(out); },
     ajustes: () => fila(Object.entries(d.aj||{}).map(([chave,valor])=>({chave,valor}))),
     preparo: () => fila(Object.entries(d.prep||{}).map(([produto,texto])=>({produto,texto}))),
-    moldes: () => fila(d.moldes || (d.moldes = [{id:1,nome:"Forma árvore de Natal",cavidades:9,componente:"mini-arvore"},{id:2,nome:"Forma boneco de neve",cavidades:12,componente:"mini-boneco"}])),
+    moldes: () => fila(d.moldes || (d.moldes = [{id:1,nome:"Forma árvore de Natal",cavidades:9,quantidade:1,componente:"mini-arvore"},{id:2,nome:"Forma boneco de neve",cavidades:12,quantidade:1,componente:"mini-boneco"},{id:3,nome:"Forma retangular 9x5 cm",cavidades:9,quantidade:2,componente:null},{id:4,nome:"Forma conchas",cavidades:16,quantidade:2,componente:null}])),
     salvarMolde: m => { d.moldes = d.moldes||[]; if(m.id){ const i = d.moldes.findIndex(x=>x.id===m.id); d.moldes[i] = {...d.moldes[i], ...m}; salvarD(); return fila(d.moldes[i]); }
       const n = {...m, id:Math.max(0,...d.moldes.map(x=>x.id))+1}; d.moldes.push(n); salvarD(); return fila(n); },
     apagarMolde: id => { d.moldes = (d.moldes||[]).filter(x=>x.id!=id); salvarD(); return fila(null); },
     pecas: () => fila(Object.entries(d.pecas||{}).map(([k,qtd])=>{ const [componente, essencia] = k.split("|"); return {componente, essencia, qtd}; })),
+    perdas: () => fila((d.perdas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em))),
+    salvarPerda: x => { d.perdas = d.perdas||[]; const n = {...x, id:Math.max(0,...d.perdas.map(y=>y.id))+1, criado_em:new Date().toISOString()}; d.perdas.push(n); salvarD(); return fila(n); },
+    apagarPerda: id => { d.perdas = (d.perdas||[]).filter(x=>x.id!=id); salvarD(); return fila(null); },
     salvarPeca: (componente, essencia, qtd) => { d.pecas = d.pecas||{}; d.pecas[componente+"|"+essencia] = qtd; salvarD(); return fila({componente, essencia, qtd}); },
     salvarPreparo: (produto, texto) => { d.prep = d.prep||{}; d.prep[produto] = texto; salvarD(); return fila({produto,texto}); },
     salvarAjuste: (chave, valor) => { d.aj = d.aj||{}; d.aj[chave] = valor; salvarD(); return fila({chave,valor}); },
