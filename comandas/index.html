@@ -65,6 +65,22 @@ textarea{min-height:90px;resize:vertical}
 .item.revisar{background:#fff4e6;border:1px solid #f0c48a;border-radius:12px;padding:10px;margin:6px 0}
 .mini.alerta{color:var(--alerta);font-weight:600}
 .item .nm{font-weight:600}
+.item.feito .nm,.item.feito .sub{color:#8a8a7a;text-decoration:line-through}
+.bfeito{margin-top:6px;border:1.5px solid var(--linha);background:#fff;border-radius:99px;padding:5px 12px;font-size:13.5px;color:var(--texto)}
+.bfeito.on{background:#e6f2e8;border-color:#7fb48a;color:#1f5e2b;font-weight:600}
+.prod{border-top:1px solid var(--linha);padding:10px 0}
+.prod:first-of-type{border-top:0}
+.prod summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+.prod summary::-webkit-details-marker{display:none}
+.prod summary .q{font-size:20px;font-family:Georgia,serif;color:var(--bordo);min-width:34px}
+.prod summary .seta{margin-left:auto;color:var(--suave)}
+.prod[open] summary .seta{transform:rotate(90deg)}
+.receita{background:var(--creme2);border-radius:12px;padding:10px 12px;margin-top:8px}
+.receita table{width:100%;border-collapse:collapse;font-size:15px}
+.receita td{padding:4px 0;border-bottom:1px dashed #e2d6bf}
+.receita td.n{text-align:right;font-weight:700;white-space:nowrap}
+.receita .grupo td{border:0;padding-top:8px;font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
+.preparo{white-space:pre-wrap;font-size:14.5px;margin:8px 0 0}
 .item .ess{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .item .ess select{flex:1;min-width:140px;padding:7px 9px;font-size:14px}
 .item .ctl{grid-column:1/-1;display:flex;align-items:center;gap:10px}
@@ -263,6 +279,8 @@ const db = DEMO ? demoDb() : {
   salvarInsumo: i => rest("insumos?on_conflict=nome", {method:"POST", body:i, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarInsumos: l => rest("insumos?on_conflict=nome", {method:"POST", body:l, prefer:"resolution=merge-duplicates,return=representation"}),
   ajustes: () => rest("ajustes?select=*"),
+  preparo: () => rest("preparo?select=*"),
+  salvarPreparo: (produto, texto) => rest("preparo?on_conflict=produto", {method:"POST", body:{produto, texto}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   salvarAjuste: (chave, valor) => rest("ajustes?on_conflict=chave", {method:"POST", body:{chave, valor}, prefer:"resolution=merge-duplicates,return=representation"}).then(x=>x[0]),
   souEquipe: () => rest("equipe?select=email").then(r=>r.length>0),
   lancamentos: () => rest("lancamentos?select=*&order=data.desc,id.desc&limit=2000"),
@@ -276,10 +294,11 @@ const db = DEMO ? demoDb() : {
 function semId(o){ const c = {...o}; delete c.id; delete c.criado_em; delete c.atualizado_em; return c; }
 
 /* ---------- estado ---------- */
-let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [];
+let PEDIDOS = [], RECEITAS = [], INSUMOS = [], LANC = [], POSTS = [], COMENT = [], PREPARO = {};
 async function recarregar(){ let aj;
-  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[])]);
-  (aj||[]).forEach(a=>{ if(a.valor!=null) AJ[a.chave] = +a.valor; }); }
+  [PEDIDOS, RECEITAS, INSUMOS, LANC, POSTS, COMENT, aj, prep] = await Promise.all([db.pedidos(), db.receitas(), db.insumos(), db.lancamentos(), db.posts(), db.comentarios(), db.ajustes().catch(()=>[]), db.preparo().catch(()=>[])]);
+  (aj||[]).forEach(a=>{ if(a.valor!=null) AJ[a.chave] = +a.valor; });
+  PREPARO = {}; (prep||[]).forEach(x=>{ PREPARO[x.produto] = x.texto||""; }); }
 const pendMural = () => POSTS.filter(p=>!p.aprovado).length + COMENT.filter(c=>!c.aprovado).length;
 
 /* =========================================================
@@ -454,11 +473,11 @@ function mensagemPix(p){
    Telas
    ========================================================= */
 const app = () => $("#app");
-const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["compras","🛒","Compras"],["financeiro","💰","Financeiro"],["mural","💬","Mural"]];
+const NAV = [["pedidos","📋","Pedidos"],["novo","＋","Novo"],["producao","🧪","Produção"],["compras","🛒","Compras"],["financeiro","💰","Financeiro"],["mural","💬","Mural"]];
 function moldura(ativa, corpo){
   app().innerHTML = `${DEMO?`<div class="demo">Modo de teste: dados de exemplo, só neste aparelho</div>`:""}
   <div class="fixo"><header class="topo"><div class="marca">SAROM<small>Comandas</small></div>${DEMO?"":`<button class="sair" id="sair">Sair</button>`}</header>
-  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}${id==="compras"&&acabando().length?`<span class="badge" style="background:#c2861a">${acabando().length}</span>`:""}</a>`).join("")}</nav></div>
+  <nav class="nav">${NAV.map(([id,ic,nm])=>`<a href="#${id}" class="${id===ativa?"on":""} ${id==="novo"?"novo":""}"><i>${ic}</i>${nm}${id==="producao"&&pecasAFazer()?`<span class="badge" style="background:#8a4fa3">${pecasAFazer()}</span>`:""}${id==="mural"&&pendMural()?`<span class="badge">${pendMural()}</span>`:""}${id==="compras"&&acabando().length?`<span class="badge" style="background:#c2861a">${acabando().length}</span>`:""}</a>`).join("")}</nav></div>
   <main>${corpo}</main>`;
   const s = $("#sair"); if(s) s.onclick = () => { guardarSessao(null); location.hash = ""; iniciar(); };
   scrollTo(0,0);
@@ -493,12 +512,12 @@ function telaPedidos(){
   $("#busca").oninput = e => { buscaPed = e.target.value; const pos = e.target.selectionStart; telaPedidos(); const nb = $("#busca"); nb.focus(); nb.setSelectionRange(pos,pos); };
 }
 function cardPedido(p){
-  const s = ST(p.status), n = p.itens.reduce((t,i)=>t+(+i.qtd||0),0);
+  const s = ST(p.status), n = p.itens.reduce((t,i)=>t+(+i.qtd||0),0), feitos = p.itens.reduce((t,i)=>t+Math.min(+i.feito||0,+i.qtd||0),0);
   const resumo = p.itens.slice(0,2).map(i=>`${i.qtd}x ${i.nome}${i.aroma?" "+i.aroma:""}`).join(", ") + (p.itens.length>2?"…":"");
   return `<a class="ped" href="#pedido/${p.id}" style="--cor:${s.cor}">
     <div class="l1"><span class="nome">${esc(p.cliente||"Sem nome")}</span><span class="valor">${reais(p.total)}</span></div>
     <div class="sub" style="margin-top:2px;font-size:13.5px">${esc(resumo)}</div>
-    <div class="l2"><span>nº ${p.id} · ${quando(p.criado_em)} · ${n} ${n===1?"item":"itens"} · ${p.entrega==="retirada"?"retirada":"entrega"}</span><span class="pill" style="--cor:${s.cor}">${s.nome}</span></div></a>`;
+    <div class="l2"><span>nº ${p.id} · ${quando(p.criado_em)} · ${n} ${n===1?"item":"itens"}${aProduzir(p)&&feitos?` · <b style="color:#1f5e2b">${feitos}/${n} feitos</b>`:""} · ${p.entrega==="retirada"?"retirada":"entrega"}</span><span class="pill" style="--cor:${s.cor}">${s.nome}</span></div></a>`;
 }
 
 /* ---------- detalhe do pedido ---------- */
@@ -516,7 +535,9 @@ function telaPedido(id){
     </div>
     <div class="card"><h3>Situação</h3><div class="status">${STATUS.map(x=>`<button data-st="${x.id}" class="${x.id===p.status?"on":""}" style="--cor:${x.cor}">${x.nome}</button>`).join("")}</div></div>
     <div class="card"><h3>Itens</h3>
-      ${p.itens.map(i=>`<div class="item"><div><div class="nm">${i.qtd}x ${esc(i.nome)}</div><div class="sub">${esc([i.aroma,i.aroma2].filter(Boolean).join(" · "))}${i.obs?`<br>Obs.: ${esc(i.obs)}`:""}</div></div><div class="preco">${reais(i.preco*i.qtd)}</div></div>`).join("")}
+      ${p.itens.map((i,n)=>{ const fz = Math.min(+i.feito||0, +i.qtd||0), tudo = fz>=(+i.qtd||0); return `<div class="item ${aProduzir(p)&&tudo?"feito":""}"><div><div class="nm">${i.qtd}x ${esc(i.nome)}</div><div class="sub">${esc([i.aroma,i.aroma2].filter(Boolean).join(" · "))}${i.obs?`<br>Obs.: ${esc(i.obs)}`:""}</div>
+        ${aProduzir(p) ? `<button class="bfeito ${tudo?"on":""}" data-fe="${n}">${tudo?"✓ Feito":fz?`Feito ${fz} de ${i.qtd} · marcar tudo`:"☐ Marcar como feito"}</button>` : ""}</div><div class="preco">${reais(i.preco*i.qtd)}</div></div>`; }).join("")}
+      ${aProduzir(p) && p.itens.length && p.itens.every(i=>(+i.feito||0)>=(+i.qtd||0)) ? `<div class="aviso" style="background:#e6f2e8;border-color:#a9d1b1">Tudo feito! <button class="btn verde" data-st="pronto" style="padding:6px 12px;margin-left:6px">Marcar como Pronto</button></div>` : ""}
       <div class="totais" style="margin-top:8px">
         <div><span>Produtos</span><span>${reais(k.soma)}</span></div>
         ${k.desconto?`<div><span>Cupom ${esc(p.cupom)}</span><span>− ${reais(k.desconto)}</span></div>`:p.cupom?`<div><span>Cupom ${esc(p.cupom)}</span><span>${k.cupom&&k.cupom.tipo==="frete"?"frete grátis":"—"}</span></div>`:""}
@@ -545,6 +566,9 @@ function telaPedido(id){
     </div>
     <div class="botoes"><a class="btn borda" href="#editar/${p.id}">✏️ Editar pedido</a><button class="btn borda" id="apagar" style="color:#a3261c">Apagar</button></div>`);
   document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>mudarStatus(p, b.dataset.st));
+  document.querySelectorAll("[data-fe]").forEach(b=>b.onclick=async()=>{ const i = p.itens[+b.dataset.fe]; const tudo = (+i.feito||0) >= (+i.qtd||0);
+    const itens = p.itens.map((x,n)=>n===+b.dataset.fe ? {...x, feito: tudo ? 0 : +x.qtd} : x);
+    try { const novo = await db.salvarPedido({...p, itens}); Object.assign(p, novo); aviso(tudo ? "Desmarcado" : "✓ Feito"); const y = scrollY; telaPedido(p.id); scrollTo(0,y); } catch(e){ aviso(e.message); } });
   $("#copiar-msg").onclick = () => copiar(mensagemPix(p), "Mensagem copiada");
   $("#copiar-pix").onclick = () => copiar(pix, "Código Pix copiado");
   $("#ver-qr").onclick = () => { const q = qrcode(0,"M"); q.addData(pix); q.make(); $("#qr").innerHTML = q.createImgTag(6,0); $("#qr").hidden = false; };
@@ -718,6 +742,89 @@ function ligarEditar(id){
     } catch(e){ aviso(e.message); $("#salvar").disabled = false; } };
 }
 
+/* ---------- produção: o que fazer agora, com a receita na quantidade certa ---------- */
+const faltaFazer = i => Math.max(0, (+i.qtd||0) - (+i.feito||0));
+const pecasAFazer = () => PEDIDOS.filter(aProduzir).reduce((t,p)=>t+p.itens.reduce((u,i)=>u+faltaFazer(i),0),0);
+function filaProducao(){
+  const g = {};
+  PEDIDOS.filter(aProduzir).slice().sort((a,b)=>a.id-b.id).forEach(p=>p.itens.forEach((i,n)=>{
+    const falta = faltaFazer(i); if(falta<=0) return;
+    const ar = [i.aroma,i.aroma2].filter(Boolean).join(" · "), k = (i.id||i.nome) + "|" + ar;
+    const x = g[k] = g[k] || {k, id:i.id, nome:i.nome, aroma:ar, aromas:[i.aroma||"", i.aroma2||""], qtd:0, refs:[]};
+    x.qtd += falta; x.refs.push({p, n, falta});
+  }));
+  return Object.values(g).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")||a.aroma.localeCompare(b.aroma,"pt-BR"));
+}
+// receita de um produto para N peças, já com a essência e a perda do processo
+function receitaPara(prod, aromas, qtd){
+  const out = {}, comps = [], falta = [];
+  const rec = (pr, ar, q, prof) => {
+    const ls = RECEITAS.filter(r=>r.produto===pr); if(!ls.length){ falta.push(`${nomeDe(pr)} não tem ficha técnica`); return; }
+    ls.forEach(r=>{
+      if(r.tipo==="produto"){ if(prof<4){ const a = ar[r.slot-1]||ar[0]; comps.push({nome:nomeDe(r.ref), qtd:q*(+r.qtd||0), aroma:a}); rec(r.ref, [a], q*(+r.qtd||0), prof+1); } return; }
+      if(r.qtd==null || r.qtd===""){ falta.push(`${nomeDe(pr)}: falta a quantidade de ${r.tipo==="essencia"?"essência":r.ref}`); return; }
+      const nome = r.tipo==="essencia" ? `Essência ${ar[r.slot-1]||ar[0]||"(escolha)"}` : r.ref, key = nome + "|" + r.unidade;
+      (out[key] = out[key] || {nome, un:r.unidade, qtd:0, mp:["g","ml","gota","kg","L"].includes(r.unidade) || r.tipo==="essencia"}).qtd += q*r.qtd*perdaDe(pr, r);
+    });
+  };
+  rec(prod, aromas, qtd, 0);
+  const linhas = Object.values(out);
+  return {mp:linhas.filter(l=>l.mp), emb:linhas.filter(l=>!l.mp), comps, falta};
+}
+const qtdReceita = (v, un) => un==="gota" || un==="un" ? qtdTxt(Math.ceil(v - 1e-9)) : (+v).toLocaleString("pt-BR",{maximumFractionDigits: v<10 ? 1 : 0});
+function htmlReceita(prod, aromas, qtd){
+  const r = receitaPara(prod, aromas, qtd), lin = l => `<tr><td>${esc(l.nome)}</td><td class="n">${qtdReceita(l.qtd, l.un)} ${esc(l.un)}</td></tr>`;
+  const prep = PREPARO[prod] || "";
+  return `<div class="receita">
+    ${r.falta.length?`<div class="mini alerta" style="margin-bottom:6px">⚠ ${r.falta.map(esc).join("; ")}. Complete em <a href="#receitas">Fichas técnicas</a>.</div>`:""}
+    ${r.comps.length?`<div class="mini" style="margin-bottom:4px">Leva: ${r.comps.map(c=>`${qtdTxt(c.qtd)} ${esc(c.nome)}${c.aroma?" ("+esc(c.aroma)+")":""}`).join(", ")}</div>`:""}
+    <table>${r.mp.length?`<tr class="grupo"><td colspan="2">Separar e pesar</td></tr>${r.mp.map(lin).join("")}`:""}
+      ${r.emb.length?`<tr class="grupo"><td colspan="2">Embalagem e acabamento</td></tr>${r.emb.map(lin).join("")}`:""}</table>
+    ${prep?`<div class="mini" style="margin-top:8px"><b>Modo de preparo</b></div><p class="preparo">${esc(prep)}</p>`:`<p class="mini" style="margin:8px 0 0">Sem modo de preparo anotado. <a href="#receitas" data-abrir="${esc(prod)}">Escrever o passo a passo</a></p>`}
+    <p class="mini" style="margin:6px 0 0">Quantidades já com a sobra do processo (5% em velas e Linha Casa).</p></div>`;
+}
+let rapida = {prod:"", aroma:"", qtd:1};
+function telaProducao(){
+  const fila = filaProducao(), total = fila.reduce((t,x)=>t+x.qtd,0);
+  const fichas = [...new Set([...CAT.itens.map(i=>i.id), ...RECEITAS.map(r=>r.produto)])].filter(id=>RECEITAS.some(r=>r.produto===id));
+  if(!rapida.prod) rapida.prod = fichas[0] || "";
+  const itR = itemCat(rapida.prod), arR = itR ? itR.aromas : [];
+  moldura("producao", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Produção</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">✏️ Fichas técnicas</a></div>
+    <p class="sub" style="margin:4px 0 12px">O que falta fazer dos pedidos em aberto, com a receita já na quantidade certa. Toque num item para ver a receita e marque ✓ quando terminar.</p>
+    <div class="card"><h3>Para fazer agora${total?` · ${total} ${total===1?"peça":"peças"}`:""}</h3>
+      ${fila.length ? fila.map((x,n)=>`<details class="prod" ${n===0&&fila.length<=3?"open":""}><summary><span class="q">${x.qtd}x</span><span><b>${esc(x.nome)}</b><br><span class="sub">${esc(x.aroma||"sem essência")} · ${[...new Set(x.refs.map(r=>r.p))].map(p=>`nº ${p.id} ${esc((p.cliente||"").split(" ")[0])}`).join(", ")}</span></span><span class="seta">›</span></summary>
+        ${x.id ? htmlReceita(x.id, x.aromas, x.qtd) : `<div class="aviso">Produto não reconhecido no pedido: escolha o produto em Editar.</div>`}
+        <div class="botoes"><button class="btn verde" data-fz="${n}|all">✓ Fiz ${x.qtd>1?`os ${x.qtd}`:"esse"}</button>${x.qtd>1?`<button class="btn claro" data-fz="${n}|1">✓ Fiz 1</button>`:""}</div></details>`).join("")
+      : `<p class="sub">Nada para produzir agora. 🎉</p>`}</div>
+    <div class="card"><h3>Receita rápida</h3><p class="mini" style="margin:0 0 6px">Para fazer estoque ou testar: escolha o produto, a essência e quantas peças.</p>
+      <select id="rp-prod">${fichas.map(id=>`<option value="${esc(id)}" ${id===rapida.prod?"selected":""}>${esc(nomeDe(id))}</option>`).join("")}</select>
+      <div class="linha2" style="margin-top:6px">${arR.length?`<select id="rp-ess"><option value="">Essência…</option>${arR.map(a=>`<option ${a===rapida.aroma?"selected":""}>${esc(a)}</option>`).join("")}</select>`:`<span></span>`}
+        <div style="display:flex;align-items:center;gap:6px"><input id="rp-q" type="text" inputmode="numeric" value="${rapida.qtd}" style="width:70px;text-align:right"> <span class="sub">peças</span></div></div>
+      <div id="rp-res">${rapida.prod ? htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd) : ""}</div></div>`);
+  document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>{ const [n, quanto] = b.dataset.fz.split("|"); marcarFeito(fila[+n], quanto==="all" ? Infinity : 1); });
+  const upd = () => { rapida.prod = $("#rp-prod").value; rapida.aroma = $("#rp-ess") ? $("#rp-ess").value : ""; rapida.qtd = Math.max(1, Math.round(num($("#rp-q").value)||1)); };
+  $("#rp-prod").onchange = () => { upd(); rapida.aroma = ""; const y = scrollY; telaProducao(); scrollTo(0,y); };
+  if($("#rp-ess")) $("#rp-ess").onchange = () => { upd(); $("#rp-res").innerHTML = htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd); };
+  $("#rp-q").oninput = () => { upd(); $("#rp-res").innerHTML = htmlReceita(rapida.prod, [rapida.aroma, rapida.aroma], rapida.qtd); };
+  ligarAbrirFicha();
+}
+function ligarAbrirFicha(){ document.querySelectorAll("[data-abrir]").forEach(a=>a.onclick=()=>{ abrirFicha = a.dataset.abrir; recAba = "receitas"; }); }
+let abrirFicha = null;
+async function marcarFeito(x, quanto){
+  let resta = quanto; const porPedido = new Map();
+  for(const r of x.refs){ if(resta<=0) break; const t = Math.min(r.falta, resta); resta -= t; porPedido.set(r.p, (porPedido.get(r.p)||[]).concat({n:r.n, t})); }
+  try {
+    const prontos = [];
+    for(const [p, lst] of porPedido){
+      const itens = p.itens.map((i,n)=>{ const m = lst.find(z=>z.n===n); return m ? {...i, feito: Math.min(+i.qtd, (+i.feito||0) + m.t)} : i; });
+      const novo = await db.salvarPedido({...p, itens}); Object.assign(p, novo);
+      if(p.itens.every(i=>faltaFazer(i)<=0)) prontos.push(p);
+    }
+    aviso(prontos.length ? `✓ Feito. Pedido ${prontos.map(p=>"nº "+p.id).join(", ")} está todo pronto: marque como Pronto` : "✓ Feito");
+    const y = scrollY; telaProducao(); scrollTo(0,y);
+  } catch(e){ aviso(e.message); }
+}
+
 /* ---------- compras (insumos) ---------- */
 function explodir(){
   const precisa = {}, faltaReceita = new Set(), semProduto = new Set(), produzir = {};
@@ -734,10 +841,11 @@ function explodir(){
     });
   };
   PEDIDOS.filter(aProduzir).forEach(p=>p.itens.forEach(i=>{
+    const falta = faltaFazer(i); if(falta<=0) return;   // já feito: não entra
     const chave = i.nome + "|" + [i.aroma,i.aroma2].filter(Boolean).join(" · ");
-    produzir[chave] = produzir[chave] || {nome:i.nome, aroma:[i.aroma,i.aroma2].filter(Boolean).join(" · "), qtd:0}; produzir[chave].qtd += +i.qtd||0;
+    produzir[chave] = produzir[chave] || {nome:i.nome, aroma:[i.aroma,i.aroma2].filter(Boolean).join(" · "), qtd:0}; produzir[chave].qtd += falta;
     if(!i.id){ semProduto.add(i.nome); return; }
-    if(!p.estoque_baixado) rec(i.id, [i.aroma, i.aroma2], +i.qtd||0, 0);   // pago = insumos já saíram do estoque
+    if(!p.estoque_baixado) rec(i.id, [i.aroma, i.aroma2], falta, 0);   // pago = insumos já saíram do estoque
   }));
   return {precisa:Object.values(precisa).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")), faltaReceita:[...faltaReceita], semProduto:[...semProduto],
     produzir:Object.values(produzir).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")||a.aroma.localeCompare(b.aroma,"pt-BR"))};
@@ -748,8 +856,8 @@ function telaCompras(){
   const est = n => +(INSUMOS.find(i=>i.nome===n)||{}).estoque || 0;
   const linhas = e.precisa.map(x=>({...x, est:est(x.nome), comprar:Math.max(0, x.qtd - est(x.nome))})).filter(x=>!soFalta || x.comprar>0);
   const nPed = PEDIDOS.filter(aProduzir).length;
-  moldura("compras", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0 0 4px">Produzir e comprar</h2><a class="btn claro" href="#receitas" style="padding:8px 12px;font-size:14px">🧪 Receitas</a></div>
-    <p class="sub" style="margin:0 0 12px">Soma dos ${nPed} pedidos que ainda não ficaram prontos (novos, aguardando Pix, pagos e em produção).</p>
+  moldura("compras", `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0 0 4px">Comprar</h2><a class="btn claro" href="#producao" style="padding:8px 12px;font-size:14px">🧪 Produção</a></div>
+    <p class="sub" style="margin:0 0 12px">Soma do que ainda falta fazer nos ${nPed} pedidos em aberto (itens já marcados como feitos não entram). Para ver a receita de cada um, abra <a href="#producao">Produção</a>.</p>
     ${e.faltaReceita.length ? `<div class="aviso"><b>A conta de insumos está incompleta.</b> Falta preencher na aba <a href="#receitas">Receitas</a>:<br>${e.faltaReceita.slice(0,6).map(esc).join("<br>")}${e.faltaReceita.length>6?`<br>e mais ${e.faltaReceita.length-6}…`:""}</div>` : ""}
     ${acabando().length ? `<div class="aviso" style="background:#fdecea;border-color:#f1b5ae"><b>⚠ Estoque acabando:</b> ${acabando().map(i=>`${esc(i.nome)} (${qtdTxt(+i.estoque||0)} ${esc(i.unidade)})`).join(", ")}. <a href="#receitas" onclick="recAba='estoque'">Ver estoque</a></div>` : ""}
     ${e.semProduto.length ? `<div class="aviso">Itens que não entram na conta (produto não reconhecido): ${e.semProduto.map(esc).join(", ")}</div>` : ""}
@@ -826,7 +934,7 @@ function telaReceitas(){
   const vazias = RECEITAS.filter(r=>r.tipo!=="produto" && (r.qtd==null || r.qtd==="")).length;
   const linhaCusto = r => { if(r.qtd==null||r.qtd==="") return ""; if(r.tipo==="produto"){ const c = custoProduto(r.ref).custo; return c==null?"":reais(c*r.qtd); }
     const cu = custoInsumo(r.tipo==="essencia" ? nomeEssencia("", r.ref) : r.ref); return cu==null ? `<span style="color:var(--alerta)">sem custo</span>` : reais(cu*r.qtd*perdaDe(r.produto, r)); };
-  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+  moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
     <p class="sub" style="margin:0 0 12px">A ficha técnica de cada produto: quanto gasta de cada insumo. Daqui saem a lista de compras e o custo (e a margem) de cada venda. Velas e Linha Casa já somam 5% de perda no processo, como na planilha.${vazias?` Campos em laranja ainda estão vazios (${vazias}).`:""}</p>
     ${avisoMargem()}
     ${ordem.map(id=>{ const ls = RECEITAS.filter(r=>r.produto===id), it = itemCat(id), c = custoProduto(id);
@@ -842,11 +950,17 @@ function telaReceitas(){
         <div class="linha2" style="margin-top:6px"><select data-nt="${id}"><option value="insumo">Insumo</option><option value="essencia">Essência escolhida</option><option value="produto">Outro produto / componente</option></select>
         <input type="text" data-nn="${id}" placeholder="Nome (ex.: Etiqueta)" list="lst-insumos"></div>
         <div class="linha2" style="margin-top:6px"><input type="text" inputmode="decimal" data-nq="${id}" placeholder="Quantidade"><select data-nu="${id}">${UNIDADES.map(u=>`<option>${u}</option>`).join("")}</select></div>
-        <button class="btn claro cheio" style="margin-top:6px" data-nadd="${id}">Adicionar</button></details></div>`; }).join("")}
+        <button class="btn claro cheio" style="margin-top:6px" data-nadd="${id}">Adicionar</button></details>
+      <details style="margin-top:6px" ${abrirFicha===id?"open":""} data-prep-box="${id}"><summary class="mini" style="cursor:pointer">📝 Modo de preparo${PREPARO[id]?" ✓":""}</summary>
+        <textarea data-prep="${id}" style="margin-top:6px;min-height:110px" placeholder="Passo a passo, um por linha. Ex.:&#10;1. Derreter a base em banho-maria até 60 °C&#10;2. Tirar do fogo, colocar lauril e essência&#10;3. Despejar na forma e esperar 2 h">${esc(PREPARO[id]||"")}</textarea>
+        <button class="btn claro cheio" style="margin-top:6px" data-prep-ok="${id}">Salvar modo de preparo</button></details></div>`; }).join("")}
     <div class="card"><h3>Nova ficha (componente)</h3><p class="mini" style="margin:0 0 6px">Para partes usadas dentro de outros produtos, como o mini sabonete dos kits. Produto novo do site aparece aqui sozinho.</p>
       <div style="display:flex;gap:8px"><input type="text" id="nova-ficha" placeholder="Ex.: Mini vela de 10 g"><button class="btn" id="nova-ficha-ok">Criar</button></div></div>
     <datalist id="lst-insumos">${[...new Set([...INSUMOS.map(i=>i.nome).filter(n=>!/^Essência /.test(n)), ...RECEITAS.filter(r=>r.tipo==="insumo").map(r=>r.ref)])].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`);
   ligarAbasRec();
+  if(abrirFicha){ const box = document.querySelector(`[data-prep-box="${CSS.escape(abrirFicha)}"]`); abrirFicha = null; if(box) setTimeout(()=>box.closest(".card").scrollIntoView({block:"start"}), 50); }
+  document.querySelectorAll("[data-prep-ok]").forEach(b=>b.onclick=async()=>{ const id = b.dataset.prepOk, txt = document.querySelector(`[data-prep="${CSS.escape(id)}"]`).value.trim();
+    try { await db.salvarPreparo(id, txt); PREPARO[id] = txt; aviso("Modo de preparo salvo"); } catch(e){ aviso(e.message); } });
   const salvar = async (r, mud) => { try { const n = await db.salvarReceita({...r, ...mud}); Object.assign(r, n); aviso("Salvo"); telaReceitasMantendo(); } catch(e){ aviso(e.message); } };
   document.querySelectorAll("[data-r]").forEach(inp=>inp.onchange=async()=>{ const r = RECEITAS.find(x=>x.id==inp.dataset.r); await salvar(r, {qtd: inp.value.trim()===""?null:num(inp.value)}); });
   document.querySelectorAll("[data-un]").forEach(s=>s.onchange=()=>salvar(RECEITAS.find(x=>x.id==s.dataset.un), {unidade:s.value}));
@@ -869,7 +983,7 @@ function telaCustosInsumos(abas){
   const usados = new Set(RECEITAS.filter(r=>r.tipo==="insumo").map(r=>r.ref));
   const lista = INSUMOS.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
   const semCusto = [...usados].filter(n=>custoInsumo(n)==null);
-  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+  moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
     <p class="sub" style="margin:0 0 12px">Quanto custa cada unidade de insumo (média do que vocês pagaram). Mudou o preço numa compra nova? Atualize aqui e o custo de todos os produtos muda junto.</p>
     ${semCusto.length?`<div class="aviso">Sem custo cadastrado: ${semCusto.map(esc).join(", ")}</div>`:""}
     ${avisoMargem()}
@@ -893,7 +1007,7 @@ function telaCustosInsumos(abas){
 
 function telaEstoque(abas){
   const lista = INSUMOS.filter(i=>!/\(média\)/.test(i.nome)).sort((a,b)=>{ const fa = acabando().includes(a), fb = acabando().includes(b); return (fb-fa) || a.nome.localeCompare(b.nome,"pt-BR"); });
-  moldura("compras", `<a class="voltar" href="#compras">‹ Compras</a><h2 style="margin:0 0 4px">Receitas</h2>${abas}
+  moldura("producao", `<a class="voltar" href="#producao">‹ Produção</a><h2 style="margin:0 0 4px">Fichas técnicas</h2>${abas}
     <p class="sub" style="margin:0 0 12px">Quanto tem de cada insumo em casa. Quando um pedido vira <b>Pago</b>, o que ele gasta sai daqui sozinho (e volta se o pedido for cancelado). Em "Avisar com", coloque a quantidade em que vocês querem ser avisados para comprar.</p>
     ${acabando().length?`<div class="aviso" style="background:#fdecea;border-color:#f1b5ae"><b>⚠ Acabando:</b> ${acabando().map(i=>esc(i.nome)).join(", ")}</div>`:""}
     <div class="card"><table class="tab"><tr><th>Insumo</th><th class="n">Tenho</th><th class="n">Avisar com</th></tr>
@@ -1112,6 +1226,7 @@ function rota(){
   if(t==="editar") return telaEditar(id);
   if(t==="compras") return telaCompras();
   if(t==="receitas") return telaReceitas();
+  if(t==="producao") return telaProducao();
   if(t==="resumo" || t==="financeiro") return telaFinanceiro();
   if(t==="mural") return telaMural();
   return telaPedidos();
@@ -1133,7 +1248,7 @@ document.addEventListener("visibilitychange", async () => { if(document.visibili
 
 /* ---------- modo de teste (?demo) ---------- */
 function demoDb(){
-  const K = "sarom-comandas-demo-4";
+  const K = "sarom-comandas-demo-5";
   let d; try { d = JSON.parse(localStorage.getItem(K)); } catch(e) {}
   const salvarD = () => localStorage.setItem(K, JSON.stringify(d));
   const agora = Date.now(), h = n => new Date(agora - n*3600e3).toISOString();
@@ -1144,7 +1259,7 @@ function demoDb(){
       {id:9, criado_em:h(5), status:"aguardando", cliente:"Ana Clara", whats:"11 91234-5678", entrega:"retirada", endereco:"", km:null,
         itens:[{id:"vela-natal-120",nome:"Vela Natalina · 120 g",aroma:"Chá Branco",aroma2:"",qtd:1,preco:32.99,obs:""}], produtos:32.99, cupom:"ANACLARA", desconto:3.96, frete:0, total:29.03, pago_no_site:false, obs:"", mensagem:""},
       {id:8, criado_em:h(26), status:"pago", cliente:"Rafael Lima", whats:"11 99876-1122", entrega:"entrega", endereco:"Av. Corifeu de Azevedo Marques, 900 – Butantã – CEP 05582-001", km:6.8,
-        itens:[{id:"kit-casa",nome:"Kit Linha Casa",aroma:"Bamboo",aroma2:"",qtd:1,preco:57,obs:""},{id:"vela40",nome:"Vela aromática · 40 g",aroma:"Gengibre e Pimenta",aroma2:"",qtd:2,preco:14.99,obs:"Uma para presente"}],
+        itens:[{id:"kit-casa",nome:"Kit Linha Casa",aroma:"Bamboo",aroma2:"",qtd:1,preco:57,obs:"",feito:1},{id:"vela40",nome:"Vela aromática · 40 g",aroma:"Gengibre e Pimenta",aroma2:"",qtd:2,preco:14.99,obs:"Uma para presente"}],
         produtos:86.98, cupom:"", desconto:0, frete:0, total:86.98, pago_no_site:true, pagamento:"cartao", obs:"Entregar depois das 18h", mensagem:""},
       {id:7, criado_em:h(50), status:"producao", cliente:"Juliana Alves", whats:"11 97777-3030", entrega:"entrega", endereco:"Rua Padre Justino, 45 – Jardim Peri Peri – CEP 05538-000", km:4.1,
         itens:[{id:"kit-natal",nome:"Kit Lembrancinha Natalina",aroma:"Flor de Cerejeira",aroma2:"",qtd:5,preco:15,obs:""}], produtos:75, cupom:"", desconto:0, frete:0, total:75, pago_no_site:false, obs:"Amigo secreto do trabalho", mensagem:""},
@@ -1178,6 +1293,8 @@ function demoDb(){
     salvarInsumo: i => { const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); salvarD(); return fila(n); },
     salvarInsumos: l => { const out = l.map(i=>{ const ex = d.insumos.find(x=>x.nome===i.nome)||{}; const n = {...ex, ...i}; d.insumos = d.insumos.filter(x=>x.nome!==i.nome).concat(n); return n; }); salvarD(); return fila(out); },
     ajustes: () => fila(Object.entries(d.aj||{}).map(([chave,valor])=>({chave,valor}))),
+    preparo: () => fila(Object.entries(d.prep||{}).map(([produto,texto])=>({produto,texto}))),
+    salvarPreparo: (produto, texto) => { d.prep = d.prep||{}; d.prep[produto] = texto; salvarD(); return fila({produto,texto}); },
     salvarAjuste: (chave, valor) => { d.aj = d.aj||{}; d.aj[chave] = valor; salvarD(); return fila({chave,valor}); },
     souEquipe: () => Promise.resolve(true),
     lancamentos: () => fila(d.lanc.slice().sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id)),
