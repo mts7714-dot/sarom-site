@@ -220,7 +220,7 @@ async function carregarCatalogo(){
   const codigo = html.slice(ini, fim);
   CAT = new Function(codigo + "\n;return {PIX, FRETE, CUPONS, ESSENCIAS, ESS_SABONETE, ESS_VELA, ESS_CASA, PRODUTOS, KIT, KIT_SAB};")();
   // produtos que dá para pedir (kits "monte você mesmo" viram os itens que o cliente escolheu)
-  CAT.itens = CAT.PRODUTOS.filter(p=>!p.abreKit).map(p=>({id:p.id, nome:nomeProduto(p), aromas:p.aromas||[], aromas2:p.aromas2||null, rot1:p.rot1, rot2:p.rot2, preco:p.preco||0}));
+  CAT.itens = CAT.PRODUTOS.filter(p=>!p.abreKit).map(p=>({id:p.id, nome:nomeProduto(p), aromas:p.aromas||[], aromas2:p.aromas2||null, duplo:!!p.duplo, rot1:p.rot1, rot2:p.rot2, preco:p.preco||0}));
   // apelidos (nomes usados na mensagem do "Monte seu kit" e do "Kit Sabonetes")
   CAT.apelidos = [];
   CAT.PRODUTOS.forEach(p=>[p.nome, nomeProduto(p), p.linha].forEach(n=>n && CAT.apelidos.push({n:norm(n), id:p.id})));
@@ -335,6 +335,7 @@ function acharProduto(nome){
 }
 function separarAromas(id, aroma){
   const p = itemCat(id); aroma = (aroma||"").trim();
+  if(p && p.aromas2 && p.duplo){ const m = aroma.match(/1º\s+(.+?)\s*·\s*2º\s+(.+)/i); if(m) return [m[1].trim(), m[2].trim()]; }
   if(p && p.aromas2){ const m = aroma.match(/vela\s+(.+?)\s*·\s*sabonetes?\s+(.+)/i); if(m) return [m[1].trim(), m[2].trim()]; }
   return [aroma, ""];
 }
@@ -481,7 +482,7 @@ function freteGratis(p, soma){ const c = CAT.CUPONS.find(x=>x.codigo===p.cupom);
   return (c && c.tipo==="frete") || (F.gratisAcima!=null && soma >= F.gratisAcima); }
 
 function linhaItem(i){ const ar = [i.aroma, i.aroma2].filter(Boolean); const p = itemCat(i.id);
-  const aromaTxt = p && p.aromas2 && ar.length===2 ? `vela ${ar[0]} · sabonetes ${ar[1]}` : ar.join(" · ");
+  const aromaTxt = p && p.aromas2 && ar.length===2 ? p.duplo ? `1º ${ar[0]} · 2º ${ar[1]}` : `vela ${ar[0]} · sabonetes ${ar[1]}` : ar.join(" · ");
   return `• ${i.qtd}x ${i.nome}${aromaTxt?` (${aromaTxt})`:""} – ${reais(i.preco*i.qtd)}${i.obs?`\n   Obs.: ${i.obs}`:""}`; }
 function mensagemPix(p){
   const k = calcular(p), primeiro = (p.cliente||"").trim().split(/\s+/)[0];

@@ -116,6 +116,11 @@
   .ess-atual i,.ess-escolha i{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.08)}
   .card .preco-linha .preco{white-space:nowrap}
   .ess-escolha{display:flex;align-items:center;gap:8px;border:1px solid var(--linha);border-radius:999px;background:var(--creme);padding:0 12px}
+  .qtd-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .qtd-opcoes button{border:1px solid var(--linha);background:var(--creme);color:var(--texto);border-radius:12px;padding:7px 8px;font:13.5px Jost,sans-serif;cursor:pointer;line-height:1.25;text-align:center}
+  .qtd-opcoes button b{display:block;font-size:15px}
+  .qtd-opcoes button[aria-pressed=true]{border-color:var(--dourado);background:#F6E7CF;color:var(--marrom)}
+  .pg .qtd-opcoes{max-width:360px;margin-bottom:14px}
   .ess-escolha select{flex:1;min-width:0;border:0;background:transparent;padding:8px 0;font:14.5px Jost,sans-serif;color:var(--texto);cursor:pointer}
   .rotulo small{color:var(--suave)}
   @media (prefers-reduced-motion: reduce){ .trilho{transition:none} }
@@ -806,9 +811,21 @@ const ESS_VELA = ["Gengibre e Pimenta","Frutas Vermelhas","Mirra com Pimenta","C
    NATAL: natal:true coloca o produto no destaque "Presentes de Natal" logo depois da capa.
    galeria: lista de fotos que passam em loop (para produto sem escolha de essência).
    aromas2 + rot1/rot2: segunda escolha de essência (ex.: kit com vela e sabonetes).
+   par: id do produto "2 unidades" (ex.: Sabonete Bala Natalina). O card ganha a escolha 1 ou 2 sabonetes;
+      com 2, aparece a essência do 2º e entra na lista o produto do par (com o preço promocional dele).
+   oculto: true = não vira card (usado no produto do par). duplo: true = as 2 essências são do mesmo produto (1º e 2º).
+   selo: texto da etiqueta na foto (no lugar de "Natal").
    precoBreve: true = mostra "Preço em breve" e o botão vira "Consultar no WhatsApp" (não entra na soma do pedido).
       Quando tiver o preço: apague precoBreve e coloque o valor em preco. */
 const PRODUTOS = [
+  {id:"bala-natal", cat:"Natal", natal:true, novo:true, selo:"2 por R$ 26,90", linha:"Sabonete natalino", nome:"Sabonete Bala Natalina",
+   desc:"Sabonete redondinho, listrado de vermelho e branco como uma bala de Natal. Base glicerinada, feito à mão uma cor de cada vez. Você escolhe a essência. Levando 2, sai por R$ 26,90.",
+   galeria:[["img/natal/natal-bala-par.jpg","50% 40%"],["img/natal/natal-bala-vela.jpg","50% 55%"],["img/natal/natal-bala-cima.jpg","50% 50%"]],
+   aromas:ESS_SABONETE, rot1:"Essência", preco:14.90, par:"bala-natal-par"},
+  {id:"bala-natal-par", cat:"Natal", natal:true, oculto:true, duplo:true, linha:"Sabonete natalino · 2 unidades", nome:"Sabonete Bala Natalina · 2 unidades",
+   desc:"2 sabonetes bala natalina, cada um com a essência que você escolher.",
+   galeria:[["img/natal/natal-bala-par.jpg","50% 40%"],["img/natal/natal-bala-vela.jpg","50% 55%"],["img/natal/natal-bala-cima.jpg","50% 50%"]],
+   aromas:ESS_SABONETE, rot1:"Essência do 1º sabonete", aromas2:ESS_SABONETE, rot2:"Essência do 2º sabonete", preco:26.90},
   {id:"kit-natal", cat:"Natal", natal:true, linha:"Kit lembrancinha natalina", nome:"Kit Lembrancinha Natalina",
    desc:"6 mini sabonetes em formato de árvore de Natal e boneco de neve, num saquinho de organza com laço e tag SAROM. Perfeito para amigo secreto, família e equipe do trabalho.",
    foto:["img/natal/natal-kit-lembrancinha.jpg","50% 62%"], aromas:ESS_SABONETE, rot1:"Essência dos sabonetes", preco:18.00},
@@ -1058,8 +1075,15 @@ function adicionar(p, a, qtd, obs){
 }
 
 const CHIPS_ATE = 0;   // até N essências: botões; mais que isso: lista de escolha (0 = sempre lista, padrão em todos os cards)
+const parDe = p => p.par && PRODUTOS.find(x=>x.id===p.par);
+const qtdParHtml = p => `<span class="rotulo">Quantidade</span><div class="qtd-opcoes"><button type="button" aria-pressed="true" data-qp="1">1 sabonete<b>${reais(p.preco)}</b></button><button type="button" aria-pressed="false" data-qp="2">2 sabonetes<b>${reais(parDe(p).preco)}</b></button></div>`;
 function seletorHtml(p, sel){
   if(p.aromas.length<=1) return "";
+  const P2 = parDe(p);
+  if(P2) return qtdParHtml(p) + `<label class="rotulo" for="ess-${p.id}" data-rot1>${p.rot1||"Essência"} <small>(${p.aromas.length} opções)</small></label>
+    <div class="ess-escolha"><i style="background:${corDe(sel)}"></i><select id="ess-${p.id}" data-sel>${p.aromas.map(a=>`<option${a===sel?" selected":""}>${a}</option>`).join("")}</select></div>
+    <div data-par2 hidden><label class="rotulo" for="ess2-${p.id}">${P2.rot2} <small>(${P2.aromas2.length} opções)</small></label>
+    <div class="ess-escolha"><i data-cor2 style="background:${corDe(P2.aromas2[0])}"></i><select id="ess2-${p.id}" data-sel2>${P2.aromas2.map(a=>`<option>${a}</option>`).join("")}</select></div></div>`;
   if(p.aromas.length<=CHIPS_ATE)
     return `<span class="rotulo">Escolha a essência</span><div class="aromas">${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}">${a}</button>`).join("")}</div>`;
   return `<label class="rotulo" for="ess-${p.id}">${p.rot1||"Escolha a essência"} <small>(${p.aromas.length} opções)</small></label>
@@ -1067,22 +1091,22 @@ function seletorHtml(p, sel){
     + (p.aromas2 ? `<label class="rotulo" for="ess2-${p.id}">${p.rot2} <small>(${p.aromas2.length} opções)</small></label>
     <div class="ess-escolha"><i data-cor2 style="background:${corDe(p.aromas2[0])}"></i><select id="ess2-${p.id}" data-sel2>${p.aromas2.map(a=>`<option>${a}</option>`).join("")}</select></div>` : "");
 }
-const aromaPedido = (p, a, b) => p.aromas2 ? `vela ${a} · sabonetes ${b}` : a;
+const aromaPedido = (p, a, b) => p.duplo ? `1º ${a} · 2º ${b}` : p.aromas2 ? `vela ${a} · sabonetes ${b}` : a;
 
 const precoTxt = p => p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : p.abreKit ? (p.abreKit==="sabonetes" ? "Valor conforme os sabonetes" : "Valor conforme os itens") : "Consulte o valor";
 const zapConsulta = (p, a) => zapLink(`Olá! Tenho interesse na ${p.nome}${p.tam?` (${p.tam})`:""}${a?`, essência ${a},`:""} da SAROM. Qual o valor?`);
 function desenharProdutos(){
-  desenharCards($("#grade"), porCategoria(PRODUTOS.filter(p=>!p.natal && (filtro==="Todos"||p.cat===filtro))));
+  desenharCards($("#grade"), porCategoria(PRODUTOS.filter(p=>!p.natal && !p.oculto && (filtro==="Todos"||p.cat===filtro))));
 }
 function desenharNatal(){
-  desenharCards($("#grade-natal"), PRODUTOS.filter(p=>p.natal));
+  desenharCards($("#grade-natal"), PRODUTOS.filter(p=>p.natal && !p.oculto));
 }
 function desenharCards(grade, itens){
   grade.innerHTML = itens.map(p=>{ const sel = primeiraComFoto(p); return `
     <article class="card" data-id="${p.id}">
       <div class="foto">
         ${fotosHtml(p, sel, true)}
-        ${p.breve ? `<span class="etiqueta breve">Em breve</span>` : p.natal ? `<span class="etiqueta natal-tag">Natal</span>` : p.novo ? `<span class="etiqueta novo">Novo</span>` : p.ilustr && !fotoDe(p,sel) ? "" : `<span class="etiqueta">Foto real</span>`}
+        ${p.breve ? `<span class="etiqueta breve">Em breve</span>` : p.selo ? `<span class="etiqueta natal-tag">${p.selo}</span>` : p.natal ? `<span class="etiqueta natal-tag">Natal</span>` : p.novo ? `<span class="etiqueta novo">Novo</span>` : p.ilustr && !fotoDe(p,sel) ? "" : `<span class="etiqueta">Foto real</span>`}
       </div>
       <div class="info">
         <span class="linha">${p.linha}</span>
@@ -1109,7 +1133,7 @@ function desenharCards(grade, itens){
     const mostrar = a => {
       sel = a;
       const at = card.querySelector("[data-atual]"); if(at) at.textContent = a;
-      card.querySelectorAll(".ess-atual i, .ess-escolha i").forEach(i=>i.style.background = corDe(a));
+      card.querySelectorAll(".ess-atual i, .ess-escolha i:not([data-cor2])").forEach(i=>i.style.background = corDe(a));
       card.querySelectorAll(".aromas button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.a===a));
       const s = card.querySelector("[data-sel]"); if(s) s.value = a;
       const et = card.querySelector(".etiqueta:not(.novo):not(.breve)"); if(et && p.fotos) et.hidden = !fotoDe(p,a);
@@ -1120,15 +1144,25 @@ function desenharCards(grade, itens){
     const car = ligarCarrossel(card.querySelector(".foto"), p, p.galeria ? ()=>{} : mostrar);
     car.ir(fotoInicial(p), false);
     const escolher = a => { if(!p.galeria) car.ir(a, true); mostrar(a); };
-    let sel2 = p.aromas2 ? p.aromas2[0] : "";
+    let sel2 = p.aromas2 ? p.aromas2[0] : p.par ? p.aromas[0] : "";
+    const P2 = parDe(p); let dois = false;
+    card.querySelectorAll("[data-qp]").forEach(b=>b.onclick=()=>{
+      dois = b.dataset.qp==="2";
+      card.querySelectorAll("[data-qp]").forEach(x=>x.setAttribute("aria-pressed", x===b));
+      card.querySelector("[data-par2]").hidden = !dois;
+      card.querySelector("[data-rot1]").firstChild.textContent = (dois ? P2.rot1 : p.rot1||"Essência") + " ";
+      card.querySelector(".preco-linha .preco").textContent = reais(dois ? P2.preco : p.preco);
+    });
     const s2 = card.querySelector("[data-sel2]"); if(s2) s2.onchange = () => { sel2 = s2.value; card.querySelector("[data-cor2]").style.background = corDe(sel2); };
     card.querySelectorAll(".aromas button").forEach(b=>b.onclick=()=>escolher(b.dataset.a));
     const s = card.querySelector("[data-sel]"); if(s) s.onchange = () => escolher(s.value);
+    if(P2){ const at = () => { card.querySelector("[data-atual]").textContent = dois ? `${sel} + ${sel2}` : sel; };
+      s.addEventListener("change", at); s2.addEventListener("change", at); card.querySelectorAll("[data-qp]").forEach(b=>b.addEventListener("click", at)); }
     const avise = card.querySelector("[data-avise]");
     const atualizarAvise = () => { if(avise) avise.href = zapLink(`Olá! Quero ser avisado(a) quando o ${p.nome}${p.aromas.length?` (${sel})`:""} da SAROM estiver disponível.`); };
     atualizarAvise();
     const add = card.querySelector("[data-add]");
-    if(add) add.onclick = () => adicionar(p, aromaPedido(p, sel, sel2), 1, "");
+    if(add) add.onclick = () => dois ? adicionar(P2, aromaPedido(P2, sel, sel2), 1, "") : adicionar(p, aromaPedido(p, sel, sel2), 1, "");
   });
 }
 
@@ -1445,10 +1479,13 @@ function paginaProduto(id){
       <span class="linha">${p.linha}</span>
       <h2>${p.nome}</h2>
       <p class="desc">${p.desc}</p>
-      <p class="preco${p.precoBreve&&!p.preco?" breve-preco":""}">${p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : "Consulte o valor"}</p>
-      ${p.aromas.length>1?`<span class="rotulo">${p.rot1||"Escolha a essência"} (${p.aromas.length} opções)</span>`:""}
+      <p class="preco${p.precoBreve&&!p.preco?" breve-preco":""}" id="pg-preco">${p.preco ? reais(p.preco) : p.precoBreve ? "Preço em breve" : "Consulte o valor"}</p>
+      ${parDe(p) ? qtdParHtml(p) : ""}
+      ${p.aromas.length>1?`<span class="rotulo" id="pg-rot1">${p.rot1||"Escolha a essência"} (${p.aromas.length} opções)</span>`:""}
       <div class="aromas${p.aromas.length>4?" muitos":""}"${p.aromas.length?"":" hidden"}>${p.aromas.map(a=>`<button aria-pressed="${a===sel}" data-a="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>
       <p class="nota" id="pg-nota"${notas(sel)?"":" hidden"}>${notas(sel)}</p>
+      ${parDe(p) ? `<div id="pg-par2" hidden><span class="rotulo">${parDe(p).rot2} (${parDe(p).aromas2.length} opções)</span>
+      <div class="aromas muitos">${parDe(p).aromas2.map((a,i)=>`<button aria-pressed="${i===0}" data-a2="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div></div>` : ""}
       ${p.aromas2 ? `<span class="rotulo">${p.rot2} (${p.aromas2.length} opções)</span>
       <div class="aromas muitos" id="pg-aromas2">${p.aromas2.map((a,i)=>`<button aria-pressed="${i===0}" data-a2="${a}"><i style="background:${corDe(a)}"></i>${a}</button>`).join("")}</div>` : ""}
       <label class="rotulo" for="pg-obs">Observações (opcional)</label>
@@ -1465,13 +1502,21 @@ function paginaProduto(id){
     $("#pg-nota").textContent = notas(a); $("#pg-nota").hidden = !notas(a);
     if($("#pg-consulta")) $("#pg-consulta").href = zapConsulta(p, a);
   };
-  let sel2 = p.aromas2 ? p.aromas2[0] : "";
+  let sel2 = p.aromas2 ? p.aromas2[0] : p.par ? p.aromas[0] : "";
+  const P2 = parDe(p); let dois = false;
+  $("#pg").querySelectorAll("[data-qp]").forEach(b=>b.onclick=()=>{
+    dois = b.dataset.qp==="2";
+    $("#pg").querySelectorAll("[data-qp]").forEach(x=>x.setAttribute("aria-pressed", x===b));
+    $("#pg-par2").hidden = !dois;
+    $("#pg-rot1").textContent = `${dois ? P2.rot1 : p.rot1||"Escolha a essência"} (${p.aromas.length} opções)`;
+    $("#pg-preco").textContent = reais(dois ? P2.preco : p.preco);
+  });
   $("#pg").querySelectorAll("[data-a2]").forEach(b=>b.onclick=()=>{ sel2 = b.dataset.a2; $("#pg").querySelectorAll("[data-a2]").forEach(x=>x.setAttribute("aria-pressed", x===b)); });
   const car = ligarCarrossel($("#pg .foto"), p, p.galeria ? ()=>{} : mostrar);
   car.ir(fotoInicial(p), false);
   $("#pg").querySelectorAll(".aromas button[data-a]").forEach(b=>b.onclick=()=>{ if(!p.galeria) car.ir(b.dataset.a, true); mostrar(b.dataset.a); });
   $("#pg").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ qtd = Math.max(1, qtd + +b.dataset.q); $("#pg-qtd").textContent = qtd; });
-  $("#pg-add").onclick = () => { adicionar(p, aromaPedido(p, sel, sel2), qtd, $("#pg-obs").value); $("#pg-obs").value = ""; qtd = 1; $("#pg-qtd").textContent = 1; };
+  $("#pg-add").onclick = () => { dois ? adicionar(P2, aromaPedido(P2, sel, sel2), qtd, $("#pg-obs").value) : adicionar(p, aromaPedido(p, sel, sel2), qtd, $("#pg-obs").value); $("#pg-obs").value = ""; qtd = 1; $("#pg-qtd").textContent = 1; };
   if(p.precoBreve && !p.preco){ $("#pg .compra").remove(); $("#pg-obs").previousElementSibling.remove(); $("#pg-obs").remove(); }
   pg.hidden = false; pg.scrollTop = 0; document.body.style.overflow = "hidden";
 }
@@ -1496,7 +1541,7 @@ $("#zap-geral").href = $("#zap-rodape").href = zapLink("Olá! Vi o catálogo da 
 if(INSTAGRAM) $("#insta").outerHTML = `<a id="insta" href="${INSTAGRAM}" target="_blank" rel="noopener">Instagram @sarom_aromas</a>`;
 /* ----- Mural de depoimentos ----- */
 const esc = t => String(t??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const nomesProdutos = PRODUTOS.filter(p=>!p.abreKit).map(p=>p.nome);
+const nomesProdutos = PRODUTOS.filter(p=>!p.abreKit && !p.oculto).map(p=>p.nome);
 const muralAtivo = () => MURAL.url && MURAL.chave;
 const api = (caminho, op={}) => fetch(MURAL.url + caminho, {...op, headers:{apikey:MURAL.chave, Authorization:"Bearer "+MURAL.chave, ...(op.headers||{})}});
 const midiaUrl = c => MURAL.url + "/storage/v1/object/public/mural/" + c;
